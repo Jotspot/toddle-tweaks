@@ -1,22 +1,40 @@
 # Builds the unsigned macOS app that carries the Safari extension.
 # Called by release.yml for every tag; also runs when the Safari build files change,
 # so a broken Safari build shows up before a release.
+# Run it by hand with a release tag (e.g. v2.7.1) to build that release's code with today's
+# build scripts and attach the app to it: for releases made before the Safari build existed.
 name: Safari build
 
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach to this release (e.g. v2.7.1); leave blank to just build'
+        required: false
   push:
     paths:
       - 'scripts/safari/**'
       - 'scripts/build.mjs'
       - '.github/workflows/safari.yml'
 
+permissions:
+  contents: write
+
 jobs:
   safari:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Use the release's extension code
+        if: inputs.release_tag
+        run: |
+          git rev-parse --verify "refs/tags/${{ inputs.release_tag }}"
+          rm -rf src icons popup options onboarding rules
+          git checkout "${{ inputs.release_tag }}" -- manifest.json background.js CHANGELOG.md src icons popup options onboarding rules
 
       - uses: actions/setup-node@v4
         with:
@@ -40,3 +58,9 @@ jobs:
           name: safari
           path: dist/toddle-tweaks-safari-*.zip
           if-no-files-found: error
+
+      - name: Attach to the release
+        if: inputs.release_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" dist/toddle-tweaks-safari-*.zip --clobber --repo "${{ github.repository }}"
