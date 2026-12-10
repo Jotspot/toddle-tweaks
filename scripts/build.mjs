@@ -5,6 +5,7 @@
  * Produces:
  *   dist/chrome/   + dist/toddle-tweaks-chrome-<version>.zip   (Chrome Web Store)
  *   dist/firefox/  + dist/toddle-tweaks-firefox-<version>.zip  (addons.mozilla.org)
+ *   dist/safari/   (web extension folder; scripts/safari/build-app.sh wraps it in a macOS app)
  * Store builds drop the developer-only "reload from the page" hooks (// @dev-start … // @dev-end).
  */
 import fs from 'node:fs';
@@ -43,7 +44,7 @@ const zip = (dir, out) => {
   else execFileSync('zip', ['-r', '-q', out, '.'], { cwd: dir, stdio: 'inherit' });
 };
 
-const build = (target, transform) => {
+const build = (target, transform, { zipIt = true } = {}) => {
   const out = path.join(DIST, target);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -52,6 +53,7 @@ const build = (target, transform) => {
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(m, null, 2) + '\n');
   const leftover = execGrep(out);
   if (leftover.length) throw new Error(`${target}: dev hooks still present in ${leftover.join(', ')}`);
+  if (!zipIt) return console.log(`✔ ${target}: ${path.relative(ROOT, out)}/`);
   const zipPath = path.join(DIST, `toddle-tweaks-${target}-${version}.zip`);
   zip(out, zipPath);
   console.log(`✔ ${target}: ${path.relative(ROOT, zipPath)} (${Math.round(fs.statSync(zipPath).size / 1024)} KB)`);
@@ -88,3 +90,24 @@ build('firefox', (m) => {
   };
   return m;
 });
+
+// ---------- Safari (folder only: Xcode wraps it in an app on macOS, see scripts/safari/build-app.sh) ----------
+// Safari ignores "world": "MAIN", so an isolated script adds page-hook.js to the page as a <script>
+// as early as it can (before Toddle's own bundle, which is what the hook has to wrap).
+const SAFARI_LOADER = `/* Toddle Tweaks (Safari) — runs page-hook.js in the page's own context. */
+(() => {
+  const s = document.createElement('script');
+  s.src = chrome.runtime.getURL('src/page-hook.js');
+  s.async = false;
+  (document.head || document.documentElement).prepend(s);
+  s.onload = () => s.remove();
+})();
+`;
+build('safari', (m) => {
+  const hook = m.content_scripts.find((c) => c.world === 'MAIN');
+  delete hook.world;
+  hook.js = ['src/safari-loader.js'];
+  m.web_accessible_resources = [{ resources: ['src/page-hook.js'], matches: hook.matches }];
+  fs.writeFileSync(path.join(DIST, 'safari', 'src', 'safari-loader.js'), SAFARI_LOADER);
+  return m;
+}, { zipIt: false });

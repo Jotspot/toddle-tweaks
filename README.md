@@ -1,6 +1,6 @@
 # Toddle Tweaks
 
-A Chrome and Firefox extension that makes Toddle (web.toddleapp.com) faster and saner.
+A Chrome, Firefox and Safari extension that makes Toddle (web.toddleapp.com) faster and saner.
 
 **Free and open source** under the [MIT License](LICENSE). Bug reports, ideas and pull requests are welcome in [Issues](https://github.com/Jotspot/toddle-tweaks/issues).
 
@@ -32,6 +32,26 @@ Only needed for testing; for everyday use, [install it from Firefox Add-ons](htt
 3. Open (or reload) Toddle.
 
 Firefox removes temporary add-ons when it restarts, because the release zip isn't signed by Mozilla.
+
+### Safari on a Mac (self-built, updates itself)
+
+Toddle Tweaks isn't on the Mac App Store, so you build it once on your own Mac and a small background job rebuilds it whenever a new release comes out. You need Xcode (from the App Store), Node.js and git.
+
+1. In Xcode → **Settings → Accounts**, sign in with your Apple ID. A free account is enough; it gives you a "Personal Team".
+2. Find your team ID (the 10 characters in parentheses):
+   ```bash
+   security find-identity -v -p codesigning
+   ```
+   If nothing is listed, create a certificate in Xcode → Settings → Accounts → Manage Certificates → **+** → Apple Development.
+3. Clone this repo and run:
+   ```bash
+   scripts/safari/install-updater.sh --team YOURTEAMID
+   ```
+4. Open `~/Applications/Toddle Tweaks.app` once, then turn the extension on in **Safari → Settings → Extensions** and allow it on `web.toddleapp.com`.
+
+It checks for a new release every day and at login, rebuilds, and shows a notification; restart Safari to use the new version. The log is in `~/Library/Application Support/Toddle Tweaks/update.log`. To stop the checks: `scripts/safari/install-updater.sh --uninstall`.
+
+No Xcode? `scripts/safari/install-updater.sh --prebuilt` installs the unsigned app attached to each release instead. Safari only runs it with **Develop → Allow Unsigned Extensions** turned on, and it switches that off every time Safari quits.
 
 ## Screenshots
 
