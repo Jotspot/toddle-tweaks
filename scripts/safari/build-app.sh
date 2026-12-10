@@ -45,9 +45,21 @@ xcrun safari-web-extension-converter "$ROOT/dist/safari" \
 XCODEPROJ=$(find "$PROJ" -maxdepth 3 -name '*.xcodeproj' | head -1)
 [ -n "$XCODEPROJ" ] || { echo "Converter produced no Xcode project" >&2; exit 1; }
 
+# The converter doesn't always derive the extension's ID from --bundle-identifier, and Xcode
+# refuses to embed an extension whose ID isn't "<app id>.<something>". Set both explicitly.
+PBX="$XCODEPROJ/project.pbxproj"
+grep -n 'PRODUCT_BUNDLE_IDENTIFIER' "$PBX" | sort -u
+perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = "?[^;"]*Extension"?;/PRODUCT_BUNDLE_IDENTIFIER = "'"$BUNDLE_ID"'.Extension";/; s/PRODUCT_BUNDLE_IDENTIFIER = "?(?![^;"]*Extension)[^;"]*"?;/PRODUCT_BUNDLE_IDENTIFIER = "'"$BUNDLE_ID"'";/' "$PBX"
+# The container app asks Safari about its extension by ID.
+grep -rl 'extensionBundleIdentifier' "$PROJ" --include='*.swift' | while read -r f; do
+  perl -pi -e 's/(let extensionBundleIdentifier = )"[^"]*"/$1"'"$BUNDLE_ID"'.Extension"/' "$f"
+done
+grep -n 'PRODUCT_BUNDLE_IDENTIFIER' "$PBX" | sort -u
+
 ARGS=(-project "$XCODEPROJ" -scheme "Toddle Tweaks" -configuration Release
       -derivedDataPath "$PROJ/build"
-      MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD")
+      MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD"
+      MACOSX_DEPLOYMENT_TARGET="${TT_MACOS_MIN:-13.0}")
 if [ "$ADHOC" = 1 ]; then
   ARGS+=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=)
 else

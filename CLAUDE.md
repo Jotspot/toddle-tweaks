@@ -11,6 +11,7 @@ Toddle Tweaks is a Manifest V3 browser extension (Chrome + Firefox) for the Todd
 ```
 node scripts/build.mjs                      # dist/chrome, dist/firefox + upload zips; strips // @dev-start … // @dev-end blocks
 npx web-ext lint -s dist/firefox            # Mozilla linter; keep it at 0 errors / 0 warnings
+scripts/safari/build-app.sh --team <ID>     # macOS only: dist/safari → Xcode project → "Toddle Tweaks.app" (--adhoc = unsigned, as CI does)
 node scripts/render-promo.mjs               # store images via headless Chrome → store/images/{chrome,firefox}
 for f in src/*.js src/gc/*.js background.js popup/*.js options/*.js; do node --check "$f"; done   # quick syntax check
 ```
@@ -66,4 +67,4 @@ The two worlds communicate only through the shared DOM: `localStorage` keys pref
 
 - Build DOM with `TT.h(tag, attrs, ...children)` and icons with `TT.gIcon(name)` (Material paths in `TT.ICONS`). Don't use `innerHTML`: the Firefox linter flags it. Use `TT.sanitize()` for Toddle-provided HTML and `DOMParser` for our own static markup.
 - Most user-facing CSS is scoped under `html.tt-gc` / `html.tt-gc-shell` so turning a mode off is instant without a reload.
-- Bump `version` in `manifest.json` and add a line to `CHANGELOG.md` before each store upload. Pushing a tag `v<version>` runs `.github/workflows/release.yml`, which builds both zips and publishes a GitHub release with that version's changelog section as notes.
+- Bump `version` in `manifest.json` and add a line to `CHANGELOG.md` before each store upload. Pushing a tag `v<version>` runs `.github/workflows/release.yml`, which builds both zips and publishes a GitHub release with that version's changelog section as notes; `.github/workflows/safari.yml` then builds the unsigned Safari app on macOS and attaches it. On a Mac, `scripts/safari/install-updater.sh` installs a LaunchAgent that rebuilds and reinstalls the app from each new release tag.
