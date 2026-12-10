@@ -37,17 +37,13 @@ Firefox removes temporary add-ons when it restarts, because the release zip isn'
 
 Toddle Tweaks isn't on the Mac App Store, so you build it once on your own Mac and a small background job rebuilds it whenever a new release comes out. You need Xcode (from the App Store), Node.js and git.
 
-1. In Xcode → **Settings → Accounts**, sign in with your Apple ID. A free account is enough; it gives you a "Personal Team".
-2. Find your team ID (the 10 characters in parentheses):
+1. In Xcode → **Settings → Accounts**, sign in with your Apple ID. A free account is enough; it gives you a "Personal Team". Then click **Manage Certificates → + → Apple Development** if you don't have one yet.
+2. Clone this repo and run:
    ```bash
-   security find-identity -v -p codesigning
+   scripts/safari/install-updater.sh --team
    ```
-   If nothing is listed, create a certificate in Xcode → Settings → Accounts → Manage Certificates → **+** → Apple Development.
-3. Clone this repo and run:
-   ```bash
-   scripts/safari/install-updater.sh --team YOURTEAMID
-   ```
-4. Open `~/Applications/Toddle Tweaks.app` once, then turn the extension on in **Safari → Settings → Extensions** and allow it on `web.toddleapp.com`.
+   It finds your team ID in your Apple Development certificate. To pick a team yourself, add its 10-character ID (Xcode → Settings → Accounts → your team), e.g. `--team ABCDE12345`.
+3. Open `~/Applications/Toddle Tweaks.app` once, then turn the extension on in **Safari → Settings → Extensions** and allow it on `web.toddleapp.com`.
 
 It checks for a new release every day and at login, rebuilds, and shows a notification; restart Safari to use the new version. The log is in `~/Library/Application Support/Toddle Tweaks/update.log`. To stop the checks: `scripts/safari/install-updater.sh --uninstall`.
 
