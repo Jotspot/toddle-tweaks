@@ -2,8 +2,9 @@
 # Installs Toddle Tweaks for Safari on this Mac and checks for updates every day.
 #
 #   scripts/safari/install-updater.sh --team              # build from source, signed with your Apple Development
-#                                                         # certificate (recommended; finds your team ID itself)
-#   scripts/safari/install-updater.sh --team ABCDE12345   # the same with a team ID (or a certificate's SHA-1)
+#                                                         # certificate (recommended; finds it itself)
+#   scripts/safari/install-updater.sh --team <SHA-1>      # the same with a certificate you pick (40 hex characters)
+#   scripts/safari/install-updater.sh --team ABCDE12345   # Xcode automatic signing (Apple ID in Xcode → Accounts)
 #   scripts/safari/install-updater.sh --prebuilt          # use the unsigned app from each GitHub release
 #   scripts/safari/install-updater.sh --uninstall         # remove the daily check (keeps the app)
 #
@@ -25,7 +26,7 @@ case "${1:-}" in
     rm -f "$PLIST"
     echo "Removed the daily update check. The app stays in ~/Applications."
     exit 0 ;;
-  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
 if [ "$MODE" = source ]; then
@@ -34,32 +35,31 @@ if [ "$MODE" = source ]; then
   done
 fi
 
-# The team ID (10 characters) is the certificate's "OU" field. Accept nothing (use the first
-# Apple Development certificate), a certificate's 40-character SHA-1, or the team ID itself.
-team_from_cert() {
-  security find-certificate -a -Z -p | awk -v want="$(echo "$1" | tr a-f A-F)" '
-    /^SHA-1 hash:/ { h = toupper($3); next }
-    /BEGIN CERTIFICATE/ { grab = (h == want); buf = "" }
-    grab { buf = buf $0 "\n" }
-    /END CERTIFICATE/ && grab { printf "%s", buf; exit }' |
-    openssl x509 -noout -subject 2>/dev/null | sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p'
-}
+# --team         → sign with your first Apple Development certificate (no Xcode account needed)
+# --team <SHA-1> → sign with that certificate (40 hex characters, from security find-identity)
+# --team <TEAMID>→ Xcode automatic signing; needs that team's Apple ID in Xcode → Settings → Accounts
+IDENTITY=""
 if [ "$MODE" = source ]; then
+  IDS=$(security find-identity -v -p codesigning)
   if [ -z "$TEAM_ID" ]; then
-    TEAM_ID=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
-    [ -n "$TEAM_ID" ] || { echo "No Apple Development certificate found. In Xcode → Settings → Accounts, sign in, then Manage Certificates → + → Apple Development." >&2; exit 1; }
+    IDENTITY=$(echo "$IDS" | awk '/"Apple Development/ { print $2; exit }')
+    [ -n "$IDENTITY" ] || { echo "No Apple Development certificate found. In Xcode → Settings → Accounts, sign in, then Manage Certificates → + → Apple Development." >&2; exit 1; }
+  elif echo "$TEAM_ID" | grep -Eq '^[0-9A-Fa-f]{40}$'; then
+    IDENTITY=$(echo "$TEAM_ID" | tr a-f A-F)
+    echo "$IDS" | grep -q "$IDENTITY" || { echo "No signing certificate $IDENTITY in your keychain (see: security find-identity -v -p codesigning)." >&2; exit 1; }
+  elif ! echo "$TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$'; then
+    echo "\"$TEAM_ID\" is neither a team ID (10 characters) nor a certificate SHA-1 (40)." >&2; exit 1
   fi
-  if echo "$TEAM_ID" | grep -Eq '^[0-9A-Fa-f]{40}$'; then
-    HASH=$TEAM_ID
-    TEAM_ID=$(team_from_cert "$HASH")
-    [ -n "$TEAM_ID" ] || { echo "Couldn't read a team ID from certificate $HASH." >&2; exit 1; }
+  if [ -n "$IDENTITY" ]; then
+    TEAM_ID=""
+    echo "Signing with $(echo "$IDS" | awk -v h="$IDENTITY" '$2 == h { sub(/^[^"]*/, ""); print; exit }')"
+  else
+    echo "Signing with team $TEAM_ID (Xcode automatic signing)"
   fi
-  echo "$TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "\"$TEAM_ID\" isn't a team ID (10 letters and digits)." >&2; exit 1; }
-  echo "Signing with team $TEAM_ID"
 fi
 
 mkdir -p "$SUPPORT" "$HOME/Library/LaunchAgents"
-printf 'MODE=%s\nTEAM_ID=%s\n' "$MODE" "$TEAM_ID" > "$SUPPORT/updater.conf"
+printf 'MODE=%s\nTEAM_ID=%s\nIDENTITY=%s\n' "$MODE" "$TEAM_ID" "$IDENTITY" > "$SUPPORT/updater.conf"
 cp "$HERE/update.sh" "$SUPPORT/update.sh"
 chmod +x "$SUPPORT/update.sh"
 
