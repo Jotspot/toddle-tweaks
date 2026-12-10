@@ -57,12 +57,12 @@ No Xcode? `scripts/safari/install-updater.sh --prebuilt` installs the unsigned a
 
 | | |
 |---|---|
-| ![Class cards](store/images/chrome/screenshot-1-home.png) | ![Smart to-do](store/images/chrome/screenshot-2-todo.png) |
-| **Your classes, at a glance:** class cards with what's due and what's missing | **A to-do list that makes sense:** Missing, Today, Tomorrow, This week |
-| ![Classwork](store/images/chrome/screenshot-3-classwork.png) | ![Quick jump](store/images/chrome/screenshot-4-palette.png) |
-| **Every class, organized:** Stream, Classwork and People | **Jump anywhere:** Ctrl/⌘ + K searches every class and assignment |
-| ![Settings](store/images/chrome/screenshot-5-settings.png) | |
-| **Make it yours:** every tweak can be switched on or off, with previews | |
+| ![Before and after](store/images/chrome/screenshot-1-before-after.png) | ![A class page](store/images/chrome/screenshot-2-class.png) |
+| **One switch, a whole new Toddle:** Classroom mode gives Toddle a clean Google Classroom layout | **Every class gets a proper home:** a banner, what's coming up and the latest posts, with Classwork and People one click away |
+| ![Smart to-do](store/images/chrome/screenshot-3-todo.png) | ![Quick jump](store/images/chrome/screenshot-4-search.png) |
+| **A to-do list that makes sense:** Missing, Today, Tomorrow, This week | **Jump anywhere:** Ctrl/⌘ + K searches every class and assignment |
+| ![And much more](store/images/chrome/screenshot-5-more.png) | |
+| **And much more:** readable course plans, a whole-week calendar, keyboard shortcuts, 50+ banners | |
 
 _All screenshots use made-up example classes and people._
 
