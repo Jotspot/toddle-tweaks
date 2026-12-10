@@ -92,4 +92,22 @@ build('firefox', (m) => {
 });
 
 // ---------- Safari (folder only: Xcode wraps it in an app on macOS, see scripts/safari/build-app.sh) ----------
-build('safari', (m) => m, { zipIt: false });
+// Safari ignores "world": "MAIN", so an isolated script adds page-hook.js to the page as a <script>
+// as early as it can (before Toddle's own bundle, which is what the hook has to wrap).
+const SAFARI_LOADER = `/* Toddle Tweaks (Safari) — runs page-hook.js in the page's own context. */
+(() => {
+  const s = document.createElement('script');
+  s.src = chrome.runtime.getURL('src/page-hook.js');
+  s.async = false;
+  (document.head || document.documentElement).prepend(s);
+  s.onload = () => s.remove();
+})();
+`;
+build('safari', (m) => {
+  const hook = m.content_scripts.find((c) => c.world === 'MAIN');
+  delete hook.world;
+  hook.js = ['src/safari-loader.js'];
+  m.web_accessible_resources = [{ resources: ['src/page-hook.js'], matches: hook.matches }];
+  fs.writeFileSync(path.join(DIST, 'safari', 'src', 'safari-loader.js'), SAFARI_LOADER);
+  return m;
+}, { zipIt: false });
