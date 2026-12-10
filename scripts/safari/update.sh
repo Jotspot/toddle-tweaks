@@ -32,7 +32,10 @@ newer() {
 LATEST=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
   | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1)
 [ -n "$LATEST" ] || { log "Could not read the latest release (offline?)"; exit 0; }
-INSTALLED=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo 0)
+INSTALLED=0
+if [ -f "$APP/Contents/Info.plist" ]; then
+  INSTALLED=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null) || INSTALLED=0
+fi
 
 if [ "$FORCE" = 0 ] && ! newer "$LATEST" "$INSTALLED"; then
   log "Up to date ($INSTALLED)"
@@ -55,7 +58,13 @@ else
     git clone --quiet "https://github.com/$REPO.git" "$SRC"
   fi
   git -C "$SRC" fetch --quiet --tags --force origin
+  git -C "$SRC" reset --quiet --hard
+  git -C "$SRC" clean --quiet -fd
   git -C "$SRC" checkout --quiet --force "v$LATEST"
+  # Releases tagged before the Safari build existed don't carry its scripts: borrow main's.
+  if [ ! -f "$SRC/scripts/safari/build-app.sh" ]; then
+    git -C "$SRC" checkout --quiet origin/main -- scripts/build.mjs scripts/build-changelog.mjs scripts/safari
+  fi
   "$SRC/scripts/safari/build-app.sh" --team "$TEAM_ID"
   NEW="$SRC/dist/safari-app/Toddle Tweaks.app"
 fi

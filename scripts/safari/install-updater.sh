@@ -1,7 +1,9 @@
 #!/bin/bash
 # Installs Toddle Tweaks for Safari on this Mac and checks for updates every day.
 #
-#   scripts/safari/install-updater.sh --team ABCDE12345   # build from source, signed with your team (recommended)
+#   scripts/safari/install-updater.sh --team              # build from source, signed with your Apple Development
+#                                                         # certificate (recommended; finds your team ID itself)
+#   scripts/safari/install-updater.sh --team ABCDE12345   # the same with a team ID (or a certificate's SHA-1)
 #   scripts/safari/install-updater.sh --prebuilt          # use the unsigned app from each GitHub release
 #   scripts/safari/install-updater.sh --uninstall         # remove the daily check (keeps the app)
 #
@@ -16,20 +18,44 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 MODE=""
 TEAM_ID=""
 case "${1:-}" in
-  --team) MODE=source; TEAM_ID="${2:?--team needs your 10-character team ID}" ;;
+  --team) MODE=source; TEAM_ID="${2:-}" ;;
   --prebuilt) MODE=prebuilt ;;
   --uninstall)
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     rm -f "$PLIST"
     echo "Removed the daily update check. The app stays in ~/Applications."
     exit 0 ;;
-  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
 if [ "$MODE" = source ]; then
   for tool in git node xcodebuild; do
     command -v "$tool" >/dev/null || { echo "Needs $tool (install Xcode and Node first)." >&2; exit 1; }
   done
+fi
+
+# The team ID (10 characters) is the certificate's "OU" field. Accept nothing (use the first
+# Apple Development certificate), a certificate's 40-character SHA-1, or the team ID itself.
+team_from_cert() {
+  security find-certificate -a -Z -p | awk -v want="$(echo "$1" | tr a-f A-F)" '
+    /^SHA-1 hash:/ { h = toupper($3); next }
+    /BEGIN CERTIFICATE/ { grab = (h == want); buf = "" }
+    grab { buf = buf $0 "\n" }
+    /END CERTIFICATE/ && grab { printf "%s", buf; exit }' |
+    openssl x509 -noout -subject 2>/dev/null | sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p'
+}
+if [ "$MODE" = source ]; then
+  if [ -z "$TEAM_ID" ]; then
+    TEAM_ID=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
+    [ -n "$TEAM_ID" ] || { echo "No Apple Development certificate found. In Xcode → Settings → Accounts, sign in, then Manage Certificates → + → Apple Development." >&2; exit 1; }
+  fi
+  if echo "$TEAM_ID" | grep -Eq '^[0-9A-Fa-f]{40}$'; then
+    HASH=$TEAM_ID
+    TEAM_ID=$(team_from_cert "$HASH")
+    [ -n "$TEAM_ID" ] || { echo "Couldn't read a team ID from certificate $HASH." >&2; exit 1; }
+  fi
+  echo "$TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "\"$TEAM_ID\" isn't a team ID (10 letters and digits)." >&2; exit 1; }
+  echo "Signing with team $TEAM_ID"
 fi
 
 mkdir -p "$SUPPORT" "$HOME/Library/LaunchAgents"

@@ -11,7 +11,7 @@ Toddle Tweaks is a Manifest V3 browser extension (Chrome + Firefox) for the Todd
 ```
 node scripts/build.mjs                      # dist/chrome, dist/firefox + upload zips; strips // @dev-start … // @dev-end blocks
 npx web-ext lint -s dist/firefox            # Mozilla linter; keep it at 0 errors / 0 warnings
-scripts/safari/build-app.sh --team <ID>     # macOS only: dist/safari → Xcode project → "Toddle Tweaks.app" (--adhoc = unsigned, as CI does)
+scripts/safari/build-app.sh --team <TEAMID> # macOS only: dist/safari → Xcode project → "Toddle Tweaks.app" (--adhoc = unsigned, as CI does)
 node scripts/render-promo.mjs               # store images via headless Chrome → store/images/{chrome,firefox}
 for f in src/*.js src/gc/*.js background.js popup/*.js options/*.js; do node --check "$f"; done   # quick syntax check
 ```
