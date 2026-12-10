@@ -37,12 +37,20 @@ Firefox removes temporary add-ons when it restarts, because the release zip isn'
 
 Toddle Tweaks isn't on the Mac App Store, so you build it once on your own Mac and a small background job rebuilds it whenever a new release comes out. You need Xcode (from the App Store), Node.js and git.
 
-1. In Xcode → **Settings → Accounts**, sign in with your Apple ID. A free account is enough; it gives you a "Personal Team". Then click **Manage Certificates → + → Apple Development** if you don't have one yet.
-2. Clone this repo and run:
+1. Make sure you have an **Apple Development** certificate. A free Apple ID is enough. Check with:
+   ```bash
+   security find-identity -v -p codesigning
+   ```
+   If no `Apple Development: …` line shows up, open Xcode → **Settings → Accounts**, sign in, select your team, then **Manage Certificates → + → Apple Development**.
+2. Clone this repo and run the installer. Either let it find your certificate:
    ```bash
    scripts/safari/install-updater.sh --team
    ```
-   It finds your team ID in your Apple Development certificate. To pick a team yourself, add its 10-character ID (Xcode → Settings → Accounts → your team), e.g. `--team ABCDE12345`.
+   or pick one yourself, using the 40-character code at the start of its line in the list above:
+   ```bash
+   scripts/safari/install-updater.sh --team 0123456789ABCDEF0123456789ABCDEF01234567
+   ```
+   Either way it signs with that certificate directly, so Xcode doesn't need to be signed in. (A 10-character team ID, e.g. `--team ABCDE12345`, also works, but then Xcode does the signing and needs that team's Apple ID in Xcode → Settings → Accounts.)
 3. Open `~/Applications/Toddle Tweaks.app` once, then turn the extension on in **Safari → Settings → Extensions** and allow it on `web.toddleapp.com`.
 
 It checks for a new release every day and at login, rebuilds, and shows a notification; restart Safari to use the new version. The log is in `~/Library/Application Support/Toddle Tweaks/update.log`. To stop the checks: `scripts/safari/install-updater.sh --uninstall`.

@@ -15,6 +15,7 @@ SUPPORT="$HOME/Library/Application Support/Toddle Tweaks"
 APP="$HOME/Applications/Toddle Tweaks.app"
 MODE=source
 TEAM_ID=""
+IDENTITY=""
 # shellcheck disable=SC1091
 [ -f "$SUPPORT/updater.conf" ] && . "$SUPPORT/updater.conf"
 FORCE=0
@@ -52,7 +53,10 @@ if [ "$MODE" = prebuilt ]; then
   ditto -x -k "$ZIP" "$WORK"
   NEW="$WORK/Toddle Tweaks.app"
 else
-  [ -n "$TEAM_ID" ] || { log "TEAM_ID is not set in $SUPPORT/updater.conf"; exit 1; }
+  if [ -n "$IDENTITY" ]; then SIGN=(--identity "$IDENTITY")
+  elif [ -n "$TEAM_ID" ]; then SIGN=(--team "$TEAM_ID")
+  else log "No IDENTITY or TEAM_ID in $SUPPORT/updater.conf"; exit 1
+  fi
   SRC="$SUPPORT/source"
   if [ ! -d "$SRC/.git" ]; then
     git clone --quiet "https://github.com/$REPO.git" "$SRC"
@@ -61,11 +65,11 @@ else
   git -C "$SRC" reset --quiet --hard
   git -C "$SRC" clean --quiet -fd
   git -C "$SRC" checkout --quiet --force "v$LATEST"
-  # Releases tagged before the Safari build existed don't carry its scripts: borrow main's.
-  if [ ! -f "$SRC/scripts/safari/build-app.sh" ]; then
+  # Releases tagged before the Safari build (or before --identity) existed: borrow main's scripts.
+  if ! grep -q -- '--identity' "$SRC/scripts/safari/build-app.sh" 2>/dev/null; then
     git -C "$SRC" checkout --quiet origin/main -- scripts/build.mjs scripts/build-changelog.mjs scripts/safari
   fi
-  "$SRC/scripts/safari/build-app.sh" --team "$TEAM_ID"
+  "$SRC/scripts/safari/build-app.sh" "${SIGN[@]}"
   NEW="$SRC/dist/safari-app/Toddle Tweaks.app"
 fi
 

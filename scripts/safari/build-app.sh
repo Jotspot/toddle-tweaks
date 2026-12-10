@@ -1,28 +1,32 @@
 #!/bin/bash
 # Builds "Toddle Tweaks.app" (a macOS app that carries the Safari web extension). macOS + Xcode only.
 #
-#   scripts/safari/build-app.sh --team ABCDE12345   # sign with your Apple ID's team (free Personal Team works)
+#   scripts/safari/build-app.sh --identity <SHA-1>  # sign with a certificate in your keychain; no Xcode account needed
+#   scripts/safari/build-app.sh --team ABCDE12345   # Xcode automatic signing (Apple ID signed in to Xcode → Accounts)
 #   scripts/safari/build-app.sh --adhoc             # unsigned ("Sign to Run Locally"); used by CI
 #
 # Output: dist/safari-app/Toddle Tweaks.app and dist/toddle-tweaks-safari-<version>.zip
-# The team can also come from TT_TEAM_ID. Find yours in Xcode → Settings → Accounts, or with:
-#   security find-identity -v -p codesigning     (the 10 characters in parentheses after "Apple Development: …")
+# List your certificates' SHA-1s with:  security find-identity -v -p codesigning
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 TEAM="${TT_TEAM_ID:-}"
+IDENTITY=""
 ADHOC=0
 BUNDLE_ID="${TT_BUNDLE_ID:-app.toddletweaks.safari}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --team) TEAM="$2"; shift 2 ;;
     --adhoc) ADHOC=1; shift ;;
+    --identity) IDENTITY="$2"; shift 2 ;;
     --bundle-id) BUNDLE_ID="$2"; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
+# --identity: build unsigned like CI, then sign the result with that certificate.
+[ -n "$IDENTITY" ] && ADHOC=1
 if [ "$ADHOC" = 0 ] && [ -z "$TEAM" ]; then
-  echo "Pass --team <TEAMID> (or set TT_TEAM_ID), or --adhoc for an unsigned build." >&2
+  echo "Pass --identity <SHA-1>, --team <TEAMID> (or set TT_TEAM_ID), or --adhoc for an unsigned build." >&2
   exit 2
 fi
 
@@ -76,6 +80,16 @@ APP="$PROJ/build/Build/Products/Release/Toddle Tweaks.app"
 [ -d "$APP" ] || { echo "No app at $APP" >&2; exit 1; }
 mkdir -p "$OUT"
 ditto "$APP" "$OUT/Toddle Tweaks.app"
+
+if [ -n "$IDENTITY" ]; then
+  # Inside out: the extension first, then the app. Keep the entitlements (sandbox) Xcode gave each.
+  for code in "$OUT/Toddle Tweaks.app"/Contents/PlugIns/*.appex "$OUT/Toddle Tweaks.app"; do
+    codesign --force --sign "$IDENTITY" --timestamp=none \
+      --options runtime --preserve-metadata=identifier,entitlements "$code"
+  done
+  codesign --verify --deep --strict "$OUT/Toddle Tweaks.app"
+  echo "Signed with: $(codesign -dvv "$OUT/Toddle Tweaks.app" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
+fi
 
 ZIP="$ROOT/dist/toddle-tweaks-safari-$VERSION.zip"
 rm -f "$ZIP"

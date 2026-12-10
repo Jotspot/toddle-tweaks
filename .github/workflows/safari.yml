@@ -64,3 +64,50 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ inputs.release_tag }}" dist/toddle-tweaks-safari-*.zip --clobber --repo "${{ github.repository }}"
+
+  # The Mac updater's default path: build, then sign with a certificate from the keychain.
+  # A throwaway self-signed certificate stands in for the user's Apple Development one.
+  identity-signing:
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Make a test signing certificate
+        run: |
+          KC="$RUNNER_TEMP/test.keychain-db"
+          security create-keychain -p pw "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p pw "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          cat > "$RUNNER_TEMP/ext.cnf" <<'CNF'
+          [req]
+          distinguished_name = dn
+          [dn]
+          [ext]
+          basicConstraints = critical,CA:false
+          keyUsage = critical,digitalSignature
+          extendedKeyUsage = critical,codeSigning
+          CNF
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=TT Test Signing/OU=TESTTEAM01" \
+            -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem" -config "$RUNNER_TEMP/ext.cnf" -extensions ext
+          openssl pkcs12 -export -legacy -inkey "$RUNNER_TEMP/k.pem" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/id.p12" -passout pass:pw \
+            || openssl pkcs12 -export -inkey "$RUNNER_TEMP/k.pem" -in "$RUNNER_TEMP/c.pem" -out "$RUNNER_TEMP/id.p12" -passout pass:pw
+          security import "$RUNNER_TEMP/id.p12" -k "$KC" -P pw -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k pw "$KC" >/dev/null
+          HASH=$(openssl x509 -in "$RUNNER_TEMP/c.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
+          echo "HASH=$HASH" >> "$GITHUB_ENV"
+
+      - name: Build and sign with the certificate
+        run: scripts/safari/build-app.sh --identity "$HASH"
+
+      - name: Check the signature
+        run: |
+          APP="dist/safari-app/Toddle Tweaks.app"
+          codesign -dvv "$APP" 2>&1 | grep 'Authority=TT Test Signing'
+          codesign -dvv "$APP"/Contents/PlugIns/*.appex 2>&1 | grep 'Authority=TT Test Signing'
+          codesign -d --entitlements - "$APP"/Contents/PlugIns/*.appex 2>&1 | grep -q app-sandbox
