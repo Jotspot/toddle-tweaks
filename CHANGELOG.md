@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.2
+- Classwork, People, Timetable, Attendance, Calendar, Finals and the rest load again: Toddle had started refusing the requests Toddle Tweaks makes for them
+- Announcements in the Stream show their attachments: links, Docs, slides, images, videos and audio appear as tiles you can open
+- Links in announcements written without "https://" open, and web addresses typed as plain text are clickable
+- New setting: Class icons in the menu (Settings → Classroom look). Show each class as its letter, a subject icon, your teacher's photo or the class picture, including when the menu is folded up
+- Finals: a failed lookup is no longer remembered as "no exams" for 12 hours; it tries again by itself
+- To-do: an item you put back after it was checked off automatically can be marked as done in Toddle, instead of being locked as "Turn in"
+- Classwork and People say why they couldn't load, and really do try again
+
 ## 2.7.1
 - Finals shows up again for people whose semester dates failed to load once (for example while switching accounts): a failed lookup is no longer remembered as "no semesters" for days, and it tries again by itself
 - Switching to a different Toddle account on the same browser clears the last person's cached classes, grades, timetable, finals and page snapshots. Settings and layout choices stay

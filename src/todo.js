@@ -69,13 +69,13 @@
       let doneReason = null;
       if (it.toddleDone) doneReason = 'toddle';
       else if (ld[it.id]) doneReason = 'you';
-      else if (s.hidePastNoSubmission && !it.needsSubmission && it.status !== 'OVERDUE' && it.deadline && it.deadline < sod) doneReason = 'auto';
+      else if (s.hidePastNoSubmission && !it._forced && !it.needsSubmission && it.status !== 'OVERDUE' && it.deadline && it.deadline < sod) doneReason = 'auto';
 
       if (doneReason) { out.done.push({ ...it, doneReason }); continue; }
 
       const d = it.deadline;
       let bucket;
-      if (d && d < now && (it.status === 'OVERDUE' || it.needsSubmission)) bucket = 'missing';
+      if (d && d < now && (it.status === 'OVERDUE' || it.needsSubmission || it._forced)) bucket = 'missing';
       else if (!d) bucket = 'nodate';
       else if (d < sod + DAY) bucket = 'today';
       else if (d < sod + 2 * DAY) bucket = 'tomorrow';
@@ -315,7 +315,7 @@
 
       // Re-apply "force show" overrides for auto-done items.
       const force = TT.lsGet('tt:forceShow', {});
-      const items = data.items.map((x) => (force[x.id] ? { ...x, needsSubmission: true, _forced: true } : x));
+      const items = data.items.map((x) => (force[x.id] ? { ...x, _forced: true } : x));
       let cat = categorize(items);
       const courses = [...new Map(data.items.map((x) => [x.courseId, TT.courseName ? TT.courseName(x.courseId, x.courseTitle) : x.courseTitle])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
       if (courseFilter !== 'all') {

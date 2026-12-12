@@ -68,7 +68,7 @@
   };
 
   // ---------------- timetable ----------------
-  const TT_Q = `query ttTimetable($id: ID!, $f: PeriodFilterOptions) { node(id: $id, type: STUDENT) { id ... on Student {
+  const TT_Q = `query studentPeriodList($id: ID!, $f: PeriodFilterOptions) { node(id: $id, type: STUDENT) { id ... on Student {
     enrolledPeriodsV2(filters: $f) { date startTime endTime location rotationDay { id label }
       period { id label abbreviation type } course { id title primaryGrade { id } }
       teachers { id firstName lastName preferredName prefix } } } } }`;
@@ -76,7 +76,7 @@
   const fetchSlots = async (start, end) => {
     const { student, ay } = ids();
     if (!student) throw new Error('Not signed in');
-    const d = await gql(TT_Q, { id: student, f: { startDate: start, endDate: end, ...(ay ? { academicYearId: ay } : {}), isAllDayPeriods: false, onlySelectedSlots: true, filterByViewerClassAccess: false } }, 'ttTimetable');
+    const d = await gql(TT_Q, { id: student, f: { startDate: start, endDate: end, ...(ay ? { academicYearId: ay } : {}), isAllDayPeriods: false, onlySelectedSlots: true, filterByViewerClassAccess: false } }, 'studentPeriodList');
     const list = (d && d.node && d.node.enrolledPeriodsV2) || [];
     const g = list.find((x) => x.course && x.course.primaryGrade);
     if (g) TT.lsSet('tt:gradeId', g.course.primaryGrade.id);
@@ -123,7 +123,7 @@
   setTimeout(pruneWeeks, 10e3);
 
   // ---------------- school calendar (holidays, events) ----------------
-  const EV_Q = `query ttSchoolCal($id: ID!, $filters: UserCoursesCalendarFilter!) { node(id: $id, type: STUDENT) { id ... on Student {
+  const EV_Q = `query schoolCalendarList($id: ID!, $filters: UserCoursesCalendarFilter!) { node(id: $id, type: STUDENT) { id ... on Student {
     calendarEvents(filters: $filters) { id startTime endTime item { id ... on CalendarEventItem { label isFullDayEvent tag: eventTag { label uid } } } } } } }`;
   const GENERIC = /^(holiday|school break|public holidays? subject to change)$/i;
 
@@ -140,7 +140,7 @@
     const d = await gql(EV_Q, { id: student, filters: {
       startDate: parseIso(a).toISOString(), endDate: new Date(addDays(parseIso(b), 1).getTime() - 1).toISOString(),
       contentTypes: ['SCHOOL_CALENDAR'], curriculumProgramId: cp, curriculumType: cpType, ...(ay ? { academicYearId: ay } : {}),
-    } }, 'ttSchoolCal');
+    } }, 'schoolCalendarList');
     return ((d && d.node && d.node.calendarEvents) || []).filter((e) => e.item && e.item.label).map((e) => ({
       start: String(e.startTime).slice(0, 10), end: String(e.endTime || e.startTime).slice(0, 10),
       label: e.item.label, allDay: !!e.item.isFullDayEvent, holiday: !!(e.item.tag && e.item.tag.uid === 'HOLIDAYS_AND_VACATIONS'),
@@ -169,7 +169,7 @@
     if (!courses.length) throw new Error('classes not loaded yet');
     let answered = false;
     for (const id of courses.slice(0, 4)) {
-      const d = await gql(`query ttGP($id: ID!) { node(id: $id, type: COURSE) { id ... on Course { learningCourse { id gradingPeriods { edges { node { id label startDate endDate } } } } } } }`, { id }, 'ttGP').catch(() => null);
+      const d = await gql(`query classGradingPeriods($id: ID!) { node(id: $id, type: COURSE) { id ... on Course { learningCourse { id gradingPeriods { edges { node { id label startDate endDate } } } } } } }`, { id }, 'classGradingPeriods').catch(() => null);
       if (d) answered = true;
       const lc = d && d.node && d.node.learningCourse;
       const edges = ((Array.isArray(lc) ? lc[0] : lc) || {}).gradingPeriods;
@@ -190,14 +190,14 @@
   };
 
   // ---------------- bell schedules (named day types: "Final Exams-Periods3&4") ----------------
-  const BELL_Q = `query ttBell($id: ID!, $cp: [ID!], $rf: RoutineFilterOptions!, $rdf: RoutineDatesFilters!) { node(id: $id, type: ORGANIZATION) { id ... on Organization {
+  const BELL_Q = `query routineBellSchedules($id: ID!, $cp: [ID!], $rf: RoutineFilterOptions!, $rdf: RoutineDatesFilters!) { node(id: $id, type: ORGANIZATION) { id ... on Organization {
     curriculumPrograms(curriculumIds: $cp) { id routines(filter: $rf) { id routineDates(filters: $rdf) { date rotationDay { label } bellSchedule { id label } } } } } } }`;
   const fetchBells = async (start, end) => {
     const { org, cp, ay } = ids();
     const gradeId = TT.lsGet('tt:gradeId', null);
     if (!org || !cp) return {};
     const f = { startDate: start, endDate: end, ...(ay ? { academicYearId: ay } : {}) };
-    const d = await gql(BELL_Q, { id: org, cp: [cp], rf: { ...f, ...(gradeId ? { gradeIds: [gradeId] } : {}) }, rdf: f }, 'ttBell');
+    const d = await gql(BELL_Q, { id: org, cp: [cp], rf: { ...f, ...(gradeId ? { gradeIds: [gradeId] } : {}) }, rdf: f }, 'routineBellSchedules');
     const out = {};
     for (const prog of (d && d.node && d.node.curriculumPrograms) || []) {
       for (const r of prog.routines || []) for (const rd of r.routineDates || []) {
@@ -241,11 +241,14 @@
     const winEnd = sem.end;
     let days = [];
     let source = null;
-    const bellMap = await fetchBells(winStart, winEnd).catch(() => ({}));
+    // A failed lookup must not be remembered as "no finals" for 12 hours: note it and retry instead.
+    let lookupFailed = false;
+    const bellMap = await fetchBells(winStart, winEnd).catch(() => { lookupFailed = true; return {}; });
     days = Object.entries(bellMap).filter(([, l]) => FINAL_RE.test(l) && !NOT_FINAL_RE.test(l)).map(([d]) => d);
     if (days.length) source = 'bell';
     if (!days.length) {
       const ev = (await fresh('tt:schoolCal', 24 * 3600e3, evFetch)) || [];
+      if (failed.get('tt:schoolCal') > Date.now() - 60e3) lookupFailed = true;
       for (const e of ev) {
         if (!FINAL_RE.test(e.label) || NOT_FINAL_RE.test(e.label) || e.end < winStart || e.start > winEnd) continue;
         for (let d = parseIso(e.start); iso(d) <= e.end; d = addDays(d, 1)) if (d.getDay() % 6) days.push(iso(d));
@@ -253,7 +256,7 @@
       if (days.length) source = 'calendar';
     }
     let slots = [];
-    try { slots = await fetchSlots(winStart, winEnd); } catch {}
+    try { slots = await fetchSlots(winStart, winEnd); } catch { lookupFailed = true; }
     if (!days.length && slots.length) {
       const byDate = {};
       for (const x of slots) (byDate[x.date] = byDate[x.date] || []).push(x);
@@ -262,6 +265,7 @@
       if (shaped.length >= 2) { days = shaped; source = 'schedule'; }
     }
     days = [...new Set(days)].sort();
+    if (!days.length && lookupFailed) throw new Error('could not read the bell schedule / timetable');
     if (!days.length) return { start: null, end: null, days: [], source: null, semester: sem };
     const finalSlots = slots.filter((x) => days.includes(x.date));
     return { start: days[0], end: days[days.length - 1], days, source, semester: sem, slots: finalSlots, bellNames: Object.fromEntries(days.map((d) => [d, bellMap[d] || null])) };
@@ -274,6 +278,8 @@
     }
     return f;
   };
+  // 2.7.2: forget any "no finals" saved while Toddle was refusing our requests.
+  if (TT.lsGet('tt:finalsV', 0) < 2) { try { localStorage.removeItem('tt:finals'); } catch {} TT.lsSet('tt:finalsV', 2); }
   const finals = () => cached('tt:finals', 12 * 3600e3, detectAndShare);
 
   // { show, daysUntil, phase: 'before'|'during'|'after' }
@@ -303,11 +309,11 @@
   });
 
   // ---------------- attendance ----------------
-  const ATT_STATS_Q = `query ttAttStats($id: ID!, $f: StudentAttendanceFilters) { node(id: $id, type: STUDENT) { id ... on Student {
+  const ATT_STATS_Q = `query studentAttendanceStats($id: ID!, $f: StudentAttendanceFilters) { node(id: $id, type: STUDENT) { id ... on Student {
     overall: attendanceV2(filters: $f) { presenceOverview { totalCount presencePercentage absencePercentage presenceNumber absenceNumber tier { id label } } }
     stats: attendanceV2(filters: $f) { statistics { courseItems { percentage item { id title isExcludedFromAttendanceCalculation } } }
       categorySummary { percentageItems { category { id label } percentage } } } } } }`;
-  const ATT_REC_Q = `query ttAttRec($id: ID!, $f: StudentAttendanceFilters, $first: Int, $after: String) { node(id: $id, type: STUDENT) { id ... on Student {
+  const ATT_REC_Q = `query studentAttendanceRecords($id: ID!, $f: StudentAttendanceFilters, $first: Int, $after: String) { node(id: $id, type: STUDENT) { id ... on Student {
     attendanceV2(first: $first, after: $after, orderBy: ATTENDANCE_DATE, orderByDirection: DESC, filters: $f) {
       edges { node { id date remark period { id label } course { id title } value { id label abbreviation status attendanceCategory { id } } } }
       pageInfo { hasNextPage endCursor } } } } }`;
@@ -318,11 +324,11 @@
     const today = iso(new Date());
     const start = gp.length ? gp[0].start : iso(addDays(new Date(), -150));
     const f = { startDate: start, endDate: today + 'T23:59:59.999Z', isPeriodByAttendance: true, ...(ay ? { academicYearIds: ay } : {}), ...(cp ? { curriculumProgramIds: cp } : {}) };
-    const statsP = gql(ATT_STATS_Q, { id: student, f }, 'ttAttStats');
+    const statsP = gql(ATT_STATS_Q, { id: student, f }, 'studentAttendanceStats');
     const records = [];
     let after = null;
     for (let page = 0; page < 8; page++) {
-      const d = await gql(ATT_REC_Q, { id: student, f, first: 200, after }, 'ttAttRec');
+      const d = await gql(ATT_REC_Q, { id: student, f, first: 200, after }, 'studentAttendanceRecords');
       const a = d && d.node && d.node.attendanceV2;
       if (!a) break;
       for (const e of a.edges || []) {

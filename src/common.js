@@ -60,6 +60,7 @@ TT.DEFAULTS = {
   // 2.7
   gcGrades: true,          // Grades: every graded assessment on one page (replaces Toddle's gradebook in Classroom mode)
   gcDrawerHover: false,    // the collapsed menu slides open while the mouse rests on it
+  gcNavIcon: 'letter',     // menu: each class shown as 'letter' | 'icon' (subject icon, matches the banner) | 'class' (its Toddle picture) | 'teacher' (teacher's photo)
   gradeWords: 'new',       // standards levels: 'new' (NE EM DE ME MWD) | 'exemplary' (MWD → Exemplary) | 'old' (Below Approaching Meets Exemplary)
   gradeWordsToddle: true,  //   …also on Toddle's own rubrics, assignments and gradebook
   gradesStyle: 'classroom', // Grades page look: 'classroom' | 'powerschool'
@@ -312,8 +313,9 @@ TT.sanitize = (html) => {
       if (!ALLOWED.has(n.tagName)) { walk(n, dst); continue; }
       const el = document.createElement(n.tagName);
       if (n.tagName === 'A') {
-        const href = n.getAttribute('href') || '';
-        if (/^(https?:|mailto:)/i.test(href)) { el.href = href; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+        // Fall back to the link text when the href is empty or unusable (pasted "codehs.com/…").
+        const href = TT.fixUrl(n.getAttribute('href')) || TT.fixUrl(n.textContent);
+        if (href) { el.href = href; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
       } else if (n.tagName === 'IMG') {
         const src2 = n.getAttribute('src') || '';
         if (!/^https:/i.test(src2)) continue;
@@ -324,7 +326,46 @@ TT.sanitize = (html) => {
     }
   };
   walk(doc.body, out);
+  linkify(out);
   return out;
+};
+
+// Teacher links often come without "https://" ("codehs.com/…", "www.…", "//host/…") or point at a
+// Toddle page ("/platform/…"). Returns a full URL that's safe to open, or null.
+TT.fixUrl = (raw) => {
+  const u = String(raw || '').trim();
+  if (!u || /\s/.test(u)) return null;
+  if (/^(https?:|mailto:)/i.test(u)) return u;
+  if (/^\/\//.test(u)) return 'https:' + u;
+  if (/^\/[^/]/.test(u)) return location.origin + u;
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?([/?#]|$)/i.test(u)) return 'https://' + u;
+  return null;
+};
+
+// Plain-text URLs in announcements become links.
+const URL_IN_TEXT = /\b(?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
+const linkify = (root) => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement && n.parentElement.closest('a')) continue;
+    URL_IN_TEXT.lastIndex = 0;
+    if (URL_IN_TEXT.test(n.nodeValue)) hits.push(n);
+  }
+  for (const n of hits) {
+    const text = n.nodeValue;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    URL_IN_TEXT.lastIndex = 0;
+    for (let m = URL_IN_TEXT.exec(text); m; m = URL_IN_TEXT.exec(text)) {
+      const href = TT.fixUrl(m[0]);
+      if (!href) continue;
+      frag.append(text.slice(last, m.index), TT.h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, m[0]));
+      last = m.index + m[0].length;
+    }
+    frag.append(text.slice(last));
+    n.replaceWith(frag);
+  }
 };
 
 TT.initials = (name) => String(name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();

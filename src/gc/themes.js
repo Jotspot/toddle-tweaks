@@ -159,6 +159,8 @@
       return FALLBACK[n % FALLBACK.length];
     },
     color(course) { return THEMES[TT.themes.forCourse(course)][1]; },
+    // The subject icon drawn on the class's banner (science, code, book…).
+    icon(course) { return MOTIF[TT.themes.forCourse(course)] || 'school'; },
     set(courseId, themeId) {
       const p = prefs();
       p.themes = { ...(p.themes || {}), [courseId]: themeId };

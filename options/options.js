@@ -10,7 +10,7 @@ const DEFAULTS = {
   heatmap: true, hm_calendar: true, hm_timetable: false, hm_home: false, hm_todo: false, hm_sidebar: false,
   hmExpanded: false, hmWeekends: false, hmWeightTests: true, hmGrid: true, hmInsights: true,
   hmiBusiest: true, hmiLightest: true, hmiTests: true, hmiClass: true, hmiTotal: true, hmiOff: true, hmiMissing: true, hmiFinals: true,
-  gcGrades: true, gcDrawerHover: false, gradeWords: 'new', gradeWordsToddle: true, gradesStyle: 'classroom', gradesOverview: true, gradesBehaviors: true, gradesComments: true, gradesButton: true,
+  gcGrades: true, gcDrawerHover: false, gcNavIcon: 'letter', gradeWords: 'new', gradeWordsToddle: true, gradesStyle: 'classroom', gradesOverview: true, gradesBehaviors: true, gradesComments: true, gradesButton: true,
 };
 
 // Mini previews (made-up example classes), only where seeing it helps.
@@ -102,6 +102,8 @@ const SECTIONS = [
   { id: 'classroom', title: 'Classroom look', mode: 'gc', intro: 'How Classroom mode looks. These only apply while it\'s on.', items: [
     { k: 'gcCompact', t: 'Compact spacing', d: 'Tighter rows and cards, so more fits on screen.', pv: P.compact },
     { k: 'gcDrawerHover', t: 'Open the collapsed menu on hover', d: 'When the menu is folded down to icons, resting the mouse on it slides the full menu out over the page; moving away folds it back.' },
+    { k: 'gcNavIcon', t: 'Class icons in the menu', d: 'What stands for each class in the menu (most useful when it is folded down to icons): its first letter, a subject icon (the same one as on its banner), the class picture from Toddle, or your teacher’s photo. Falls back to the letter when there is no picture.',
+      choices: [['letter', 'Letter'], ['icon', 'Subject icon'], ['teacher', 'Teacher photo'], ['class', 'Class picture']] },
     { k: 'gcCardInfo', t: 'Class cards show what\'s due', d: 'Up to three due items plus a "missing / due this week" summary on each card.', pv: P.cardInfo },
     { k: 'googleBanners', t: 'Use Google Classroom banner art', d: "Class banners use Google Classroom's own illustrations, loaded from Google's servers. Off: original Toddle Tweaks patterns in the same colours.", pv: P.banners },
     { k: 'gcNativeCoursePlan', t: 'Course plan as a Classroom page', d: "Units become topics with their dates, links open directly, and assignments show your status. Off: Toddle's own course plan.", pv: P.cpStyle },

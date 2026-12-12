@@ -337,9 +337,21 @@
       navItem(`${b}/courses?tt=todo`, 'todo', 'To-do', r.view === 'todo'));
     for (const c of gc.sortedCourses()) {
       const color = TT.themes.color(c);
-      const av = h('span', { class: 'tt-gc-nav-av', style: { background: color } }, (c.title || '?').trim()[0].toUpperCase());
-      const item = navItem(`${b}/courses/${c.id}/home`, av, c.title, r.courseId === c.id);
       const t = gc.teachers(c.id)[0];
+      // Settings → Class icons in the menu: the letter, a subject icon, the class picture, or the teacher's photo.
+      const mode = TT.settings.gcNavIcon;
+      const pic = mode === 'teacher' ? t && t.profileImage
+        : mode === 'class' ? c.profileImage || (c.profileImageData && c.profileImageData.url) : null;
+      const av = mode === 'icon'
+        ? h('span', { class: 'tt-gc-nav-av icon', style: { background: color } }, I(TT.themes.icon(c)))
+        : h('span', { class: 'tt-gc-nav-av', style: { background: color } }, (c.title || '?').trim()[0].toUpperCase());
+      if (pic) {
+        const img = h('img', { src: pic, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+        img.addEventListener('error', () => { img.remove(); av.classList.remove('pic'); });
+        av.classList.add('pic');
+        av.append(img);
+      }
+      const item = navItem(`${b}/courses/${c.id}/home`, av, c.title, r.courseId === c.id);
       if (t) item.querySelector('.tt-gc-nav-label').append(h('small', null, TT.personName(t)));
       drawer.append(item);
     }

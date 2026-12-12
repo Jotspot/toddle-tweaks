@@ -8,14 +8,18 @@
   // ---------------- per-class data (cached → refreshed) ----------------
   const loading = {};
   const failedAt = {};
+  const failedWhy = {};
   const fresh = (entry, ms) => entry && Date.now() - entry.t < ms;
   const load = (kind, id, fn) => {
     const k = kind + id;
     if (loading[k] || Date.now() - (failedAt[k] || 0) < 30e3) return; // back off after a failure
     loading[k] = true;
     fn(id)
-      .then(() => { delete failedAt[k]; })
-      .catch((e) => { failedAt[k] = Date.now(); console.warn('[TT]', kind, e); })
+      .then(() => { delete failedAt[k]; delete failedWhy[k]; })
+      .catch((e) => { failedAt[k] = Date.now(); failedWhy[k] = (e && e.message) || String(e); console.warn('[TT]', kind, e);
+        // The page says "retrying shortly": redrawing asks again for whatever is still missing on it.
+        setTimeout(() => gc.rerender(), 31e3);
+      })
       .finally(() => { loading[k] = false; gc.rerender(); });
   };
   const work = (id) => {
@@ -41,7 +45,9 @@
     return c;
   };
 
-  gc.courseData = { work, fresh, load, failedAt };
+  gc.courseData = { work, fresh, load, failedAt, failedWhy };
+  // Why a class page couldn't load, in words (NEED_HOME_VISIT = Toddle's task filters not seen yet).
+  const whyNote = (k) => (failedWhy[k] === 'NEED_HOME_VISIT' ? ' Open your Toddle home page once so Toddle Tweaks can learn your classes.' : failedWhy[k] ? ` (${failedWhy[k]})` : '');
 
   // ---------------- remembered UI state (this browser tab) ----------------
   // Announcements you expanded and Classwork rows you opened stay that way when the page redraws
@@ -167,7 +173,7 @@
     if (!home || !home.links || !home.links.length) return null;
     const host = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
     return h('section', { class: 'tt-gc-mod tt-gc-qlinks' }, h('div', { class: 'tt-gc-mod-title' }, 'Quick links'),
-      home.links.map((l) => h('a', { class: 'tt-gc-qlink', href: l.url, target: '_blank', rel: 'noopener noreferrer', title: l.description || l.url },
+      home.links.filter((l) => TT.fixUrl(l.url)).map((l) => h('a', { class: 'tt-gc-qlink', href: TT.fixUrl(l.url), target: '_blank', rel: 'noopener noreferrer', title: l.description || l.url },
         h('span', { class: 'tt-gc-qlink-txt' }, h('b', null, l.title), h('small', null, l.description || host(l.url))))));
   };
 
@@ -179,6 +185,31 @@
   };
 
   const kindIcon = (it) => (it.isTest ? TT.workIcon(it) : it.needsSubmission ? 'assignment' : 'description');
+
+  // Files and links attached to an announcement, as Classroom-style tiles (picture, name, kind).
+  const attachmentTiles = (list) => {
+    const fk = gc.fileKind;
+    const tiles = (list || []).map((a) => {
+      const url = TT.fixUrl(a.url);
+      if (!url) return null;
+      const n = { url, mime: a.mimeType, fileType: a.type, thumb: a.thumbUrl };
+      const kind = fk ? fk.kindOf(n) : 'link';
+      let host = '';
+      try { host = new URL(url).host.replace(/^www./, ''); } catch {}
+      const label = (fk && fk.KINDS[kind] && fk.KINDS[kind][2]) || host;
+      // Toddle makes no thumbnail for uploaded images: show the picture itself.
+      const pic = fk && (fk.preview(n, kind) || (kind === 'image' ? url : null));
+      const visual = h('span', { class: 'tt-gc-att-pic' }, fk ? fk.icon(kind) : I('link'));
+      if (pic) {
+        const img = h('img', { src: pic, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+        img.addEventListener('error', () => img.remove());
+        visual.append(img);
+      }
+      return h('a', { class: 'tt-gc-att', href: url, target: '_blank', rel: 'noopener noreferrer', title: a.name || url },
+        visual, h('span', { class: 'tt-gc-att-txt' }, h('b', null, a.name || host || 'Link'), h('small', null, label)));
+    }).filter(Boolean);
+    return tiles.length ? h('div', { class: 'tt-gc-atts' }, tiles) : null;
+  };
 
   const loadingNote = (txt) => h('div', { class: 'tt-gc-empty small' }, txt);
 
@@ -265,11 +296,12 @@
         const body = h('div', { class: 'tt-gc-post-body' });
         if (p.title) body.append(h('div', { class: 'tt-gc-post-title' }, p.title));
         body.append(TT.sanitize(p.description));
+        const atts = attachmentTiles(p.attachments);
         const card = h('div', { class: 'tt-gc-post' + (p.isRead ? '' : ' unread') },
           h('div', { class: 'tt-gc-post-head' },
             TT.avatar(who, 40, color),
             h('div', null, h('div', { class: 'tt-gc-post-who' }, TT.personName(who)), h('div', { class: 'tt-gc-post-when' }, TT.fmtDate(x.t)))),
-          body);
+          body, atts);
         // Long announcements collapse like Classroom's. Whether a post is long is measured once;
         // after that every redraw builds it the same way, and one you expanded stays expanded.
         feed.append(card);
@@ -323,7 +355,7 @@
       gc.link(`${gc.base()}/courses/${r.courseId}/course-plan/flow`, { class: 'tt-gc-btn outlined' }, I('folder'), 'Course plan'),
       gc.link(`${gc.base()}/courses/${r.courseId}/classroom?tt=classic`, { class: 'tt-gc-btn text', title: "Toddle's original Assignments page" }, 'Classic view')));
 
-    if (!list) { wrap.append(loadingNote(failedAt['cw' + r.courseId] ? 'Couldn\'t load classwork — retrying shortly. "Classic view" still works.' : 'Loading classwork…')); el.append(wrap); return; }
+    if (!list) { wrap.append(loadingNote(failedAt['cw' + r.courseId] ? 'Couldn\'t load classwork — retrying shortly. "Classic view" still works.' + whyNote('cw' + r.courseId) : 'Loading classwork…')); el.append(wrap); return; }
     if (!list.length) { wrap.append(h('div', { class: 'tt-gc-feed-empty' }, 'Your teacher hasn\'t assigned any work yet.')); el.append(wrap); return; }
 
     // Controls: order/grouping, show filter, collapse all.
@@ -455,7 +487,7 @@
     const color = TT.themes.color(course);
     const p = people(r.courseId);
     const wrap = h('div', { class: 'tt-gc-course narrow tt-gc-people' });
-    if (!p) { wrap.append(loadingNote('Loading people…')); el.append(wrap); return; }
+    if (!p) { wrap.append(loadingNote(failedAt['ppl' + r.courseId] ? "Couldn't load people — retrying shortly." + whyNote('ppl' + r.courseId) : 'Loading people…')); el.append(wrap); return; }
     const me = (TT.lsGet('userInfo', {}) || {}).id;
     const section = (title, list, count) => h('section', null,
       h('div', { class: 'tt-gc-people-head', style: { color, borderColor: color } }, h('span', null, title), count ? h('span', { class: 'n' }, count) : null),

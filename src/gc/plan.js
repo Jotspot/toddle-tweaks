@@ -79,7 +79,9 @@
     return m;
   })();
   const markFailed = (u) => { if (!u || failed[u]) return; failed[u] = Date.now(); TT.lsSet(FAIL_KEY, failed); };
-  const kindIcon = (kind, extra) => h('span', { class: 'tt-gc-work-ico tt-gc-plan-kind' + (extra ? ' ' + extra : ''), style: { background: KINDS[kind][1] } }, I(KINDS[kind][0]));
+  // Shared with Stream (announcement attachments).
+  gc.fileKind = { KINDS, kindOf: (n) => kindOf(n), preview: (n, k) => previewOf(n, k), icon: (k, extra) => kindIconOf(k, extra) };
+  const kindIconOf = (kind, extra) => h('span', { class: 'tt-gc-work-ico tt-gc-plan-kind' + (extra ? ' ' + extra : ''), style: { background: KINDS[kind][1] } }, I(KINDS[kind][0]));
   const imgStyle = () => {
     const v = TT.settings.cpImages;
     if (v === 'card' || v === 'icons' || v === 'preview') return v;
@@ -197,9 +199,9 @@
       };
       let visual;
       if (pic && style === 'preview') {
-        const t = img('tt-gc-plan-thumb', () => kindIcon(kind));
-        visual = t.wrapIn(h('span', { class: 'tt-gc-plan-thumbwrap' }, t.box, kindIcon(kind, 'badge')));
-      } else visual = kindIcon(kind);
+        const t = img('tt-gc-plan-thumb', () => kindIconOf(kind));
+        visual = t.wrapIn(h('span', { class: 'tt-gc-plan-thumbwrap' }, t.box, kindIconOf(kind, 'badge')));
+      } else visual = kindIconOf(kind);
       const label = KINDS[kind][2];
       const where = url ? host(url) : '';
       const sub = /^(Google|YouTube)/.test(label) ? label : [label, where].filter(Boolean).join(' · ') || (n.fileType || 'File').toLowerCase();

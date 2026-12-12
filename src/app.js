@@ -60,6 +60,23 @@
       if (e.source !== window) return;
       if (e.data === 'tt:dev-reload') chrome.runtime.sendMessage({ type: 'devReload' });
       if (e.data && e.data.type === 'tt:dev-set' && e.data.patch) TT.saveSettings(e.data.patch);
+      // Run a query through the extension's own client (same path as the views), answer in localStorage.
+      if (e.data && e.data.type === 'tt:dev-gql') {
+        const { id, query, variables, op } = e.data;
+        TT.api.gql(query, variables || {}, op)
+          .then((data) => ({ data }), (err) => ({ error: String((err && err.message) || err) }))
+          .then((r) => { try { localStorage.setItem('tt:dev-gql:' + id, JSON.stringify(r)); } catch {} });
+      }
+      // Raw request from the content script with chosen headers (status + first part of the body).
+      if (e.data && e.data.type === 'tt:dev-raw') {
+        const { id, url, headers, body } = e.data;
+        const u = TT.lsGet('userInfo', {}) || {};
+        const hd = {};
+        for (const [k, v] of Object.entries(headers || {})) hd[k] = String(v).replace('$JWT', u.jwt || '');
+        fetch(url, { method: 'POST', credentials: 'include', headers: hd, body })
+          .then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 400) }), (err) => ({ error: String(err) }))
+          .then((r) => { try { localStorage.setItem('tt:dev-gql:' + id, JSON.stringify(r)); } catch {} });
+      }
     });
   }
   // @dev-end

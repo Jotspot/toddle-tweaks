@@ -3,9 +3,16 @@
   const TT = window.TT;
 
   const user = () => TT.lsGet('userInfo', {}) || {};
+  const GQL_RE = /^https:\/\/[\w.-]+\.toddleapp\.com\/graphql$/;
+
   const endpoint = () => {
     const saved = TT.lsGet('tt:gqlUrl', null);
-    if (saved) return saved;
+    if (saved && GQL_RE.test(saved)) return saved;
+    // The address Toddle itself used on this page.
+    try {
+      const seen = performance.getEntriesByType('resource').map((e) => e.name).find((n) => GQL_RE.test(n));
+      if (seen) return seen;
+    } catch {}
     const region = user().orgRegion || 'ap-southeast-1';
     return `https://${region}-production-apis.toddleapp.com/graphql`;
   };
@@ -13,23 +20,21 @@
   const gql = async (query, variables, operationName) => {
     const u = user();
     if (!u.jwt) throw new Error('Not signed in to Toddle');
-    const res = await fetch(endpoint(), {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'content-type': 'application/json',
-        authorization: 'Bearer ' + u.jwt,
-        'x-tod-source': 'WEB',
-        'x-tod-lang': 'en',
-      },
-      body: JSON.stringify({ operationName, query, variables }),
-    });
+    const url = endpoint();
+    const headers = {
+      'content-type': 'application/json',
+      authorization: 'Bearer ' + u.jwt,
+      'x-tod-source': 'WEB',
+      'x-tod-lang': 'en',
+    };
+    const body = JSON.stringify({ operationName, query, variables });
+    const res = await fetch(url, { method: 'POST', credentials: 'include', headers, body });
     const j = await res.json();
     if (j.errors && !j.data) throw new Error(j.errors[0].message);
     return j.data;
   };
 
-  const TASKS_Q = `query ttTasks($userId: ID!, $filters: TaskFilter, $first: Int, $after: String) {
+  const TASKS_Q = `query studentTaskList($userId: ID!, $filters: TaskFilter, $first: Int, $after: String) {
   node(id: $userId, type: STUDENT) { id ... on Student {
     tasks(filters: $filters, first: $first, after: $after) {
       totalCount
@@ -44,7 +49,7 @@
         } } } }
     } } } }`;
 
-  const COURSES_Q = `query ttCourses($userId: ID!, $courseFilters: CourseFilter, $courseGradeFilters: CourseGradeFilters) {
+  const COURSES_Q = `query studentCourseList($userId: ID!, $courseFilters: CourseFilter, $courseGradeFilters: CourseGradeFilters) {
   node(id: $userId, type: STUDENT) { id ... on Student {
     courses(orderBy: TITLE, orderByDirection: ASC, filters: $courseFilters) {
       id title profileImage
@@ -100,7 +105,7 @@
     const out = [];
     let after = null;
     for (let page = 0; page < 10; page++) {
-      const d = await gql(TASKS_Q, { userId: u.id, filters, first: 100, after }, 'ttTasks');
+      const d = await gql(TASKS_Q, { userId: u.id, filters, first: 100, after }, 'studentTaskList');
       const t = d && d.node && d.node.tasks;
       if (!t) break;
       out.push(...t.edges);
@@ -111,7 +116,7 @@
   };
 
   // ---------------- grades ----------------
-  const GRADES_Q = `query ttGrades($studentId: ID!, $first: Int, $after: String, $filters: StudentAssignmentFeedFilters) {
+  const GRADES_Q = `query studentAssessmentResults($studentId: ID!, $first: Int, $after: String, $filters: StudentAssignmentFeedFilters) {
   node(id: $studentId, type: STUDENT) { id ... on Student {
     assignments(first: $first, after: $after, filters: $filters, orderBy: PUBLISHED_AT, orderByDirection: DESC) {
       pageInfo { hasNextPage endCursor }
@@ -263,7 +268,7 @@
         courseFilters: { archivalState: 'ACTIVE', curriculumProgramIds: cps, ...(academicYear ? { academicYear } : {}) },
         courseGradeFilters: academicYear ? { academicYearId: academicYear } : {},
       };
-      const d = await gql(COURSES_Q, vars, 'ttCourses');
+      const d = await gql(COURSES_Q, vars, 'studentCourseList');
       const courses = (d && d.node && d.node.courses) || [];
       TT.lsSet('tt:coursesCache', { t: Date.now(), courses });
       return courses;
@@ -276,7 +281,7 @@
       if (!courseIds.length) return {};
       const parts = courseIds.map((id, i) => `c${i}: node(id: "${String(id).replace(/\D/g, '')}", type: COURSE) { id ... on Course {
         allCollaborators { edges { node { id firstName lastName preferredName prefix profileImage email } } } } }`);
-      const d = await gql(`query ttTeachers { ${parts.join('\n')} }`, {}, 'ttTeachers');
+      const d = await gql(`query classTeacherList { ${parts.join('\n')} }`, {}, 'classTeacherList');
       const out = {};
       courseIds.forEach((id, i) => {
         const n = d && d[`c${i}`];
@@ -288,9 +293,9 @@
     cachedTeachers: () => TT.lsGet('tt:teachers', null),
 
     async getPeople(courseId) {
-      const d = await gql(`query ttPeople($id: ID!) { node(id: $id, type: COURSE) { id ... on Course {
+      const d = await gql(`query classMemberList($id: ID!) { node(id: $id, type: COURSE) { id ... on Course {
         allCollaborators { edges { node { id firstName lastName preferredName prefix profileImage } } }
-        students { edges { node { id firstName lastName preferredName profileImage } } } } } }`, { id: courseId }, 'ttPeople');
+        students { edges { node { id firstName lastName preferredName profileImage } } } } } }`, { id: courseId }, 'classMemberList');
       const n = (d && d.node) || {};
       const res = {
         teachers: ((n.allCollaborators && n.allCollaborators.edges) || []).map((e) => e.node),
@@ -304,10 +309,10 @@
     async getAnnouncements(courseId) {
       const u = user();
       const tf = TT.lsGet('tt:taskFilters', {}) || {};
-      const d = await gql(`query ttAnn($org: ID!, $ay: ID!, $courseIds: [ID!]) { node(id: $org, type: ORGANIZATION) { id ... on Organization {
+      const d = await gql(`query classAnnouncementList($org: ID!, $ay: ID!, $courseIds: [ID!]) { node(id: $org, type: ORGANIZATION) { id ... on Organization {
         circularFeedV3(input: { first: 30, orderBy: PUBLISHED_AT, orderByDirection: DESC, states: [PUBLISHED], createdBy: OTHERS, academicYearId: $ay, createdIn: CLASS, courseIds: $courseIds }) {
-          edges { node { id title description publishedAt isRead createdBy { id firstName lastName ... on Staff { profileImage } } } } } } } }`,
-      { org: u.org_id, ay: tf.academicYearId, courseIds: [courseId] }, 'ttAnn');
+          edges { node { id title description publishedAt isRead attachments { id name url type mimeType thumbUrl } createdBy { id firstName lastName ... on Staff { profileImage } } } } } } } }`,
+      { org: u.org_id, ay: tf.academicYearId, courseIds: [courseId] }, 'classAnnouncementList');
       const list = ((d && d.node && d.node.circularFeedV3 && d.node.circularFeedV3.edges) || []).map((e) => e.node);
       TT.lsSet('tt:ann:' + courseId, { t: Date.now(), list });
       return list;
@@ -320,14 +325,14 @@
       if (!base) throw new Error('NEED_HOME_VISIT');
       const { savedAt, ...filters } = base;
       const cp = TT.cpId() || (filters.curriculumProgramIds && filters.curriculumProgramIds[0]);
-      const Q = TASKS_Q.replace('query ttTasks', 'query ttCourseWork').replace('content { id ... on Assessment { title { value } assessmentType { value } } }',
+      const Q = TASKS_Q.replace('query studentTaskList', 'query classWorkList').replace('content { id ... on Assessment { title { value } assessmentType { value } } }',
         `content { id ... on Assessment { title { value } assessmentType { value } description { value } unitPlan { id title { value } } } }
           createdBy { id firstName lastName profileImage }`);
       const fetchAll = async (f) => {
         const out = [];
         let after = null;
         for (let page = 0; page < 10; page++) {
-          const d = await gql(Q, { userId: user().id, filters: f, first: 100, after }, 'ttCourseWork');
+          const d = await gql(Q, { userId: user().id, filters: f, first: 100, after }, 'classWorkList');
           const t = d && d.node && d.node.tasks;
           if (!t) break;
           out.push(...t.edges);
@@ -361,11 +366,11 @@
     // The whole course plan in one request: units, folders, links/files (with URLs) and assessments,
     // as a flat list in display order (each node has depth + parent).
     async getCoursePlan(courseId) {
-      const d = await gql(`query ttCoursePlan($id: ID!, $filters: LearningCourseFlowFilter) { node(id: $id, type: COURSE) { id ... on Course {
+      const d = await gql(`query classFlowItems($id: ID!, $filters: LearningCourseFlowFilter) { node(id: $id, type: COURSE) { id ... on Course {
         classFlowFeedWrapper { learningCourseFlowFeed(first: 10000, filters: $filters) { edges { node { id label depth resourceType: itemType parent { id }
           item { id ... on Attachment { name url type mimeType thumbUrl } ... on Assessment { assessmentType { value } } ... on UnitPlan { startDate endDate } } } } } } } } }`,
       { id: courseId, filters: { searchText: '', unitTypes: [], sharedWith: [], itemTypes: ['FOLDER', 'ASSESSMENT', 'UNIT_PLAN', 'FILE'], classIds: [courseId], subjects: [],
-        assessmentFilters: { assessmentType: [], groupTypes: [], studentAssignmentStatus: [] }, attachmentTypes: [], createdBy: [], shouldShowSharedItemsOnly: false } }, 'ttCoursePlan');
+        assessmentFilters: { assessmentType: [], groupTypes: [], studentAssignmentStatus: [] }, attachmentTypes: [], createdBy: [], shouldShowSharedItemsOnly: false } }, 'classFlowItems');
       const edges = (d && d.node && d.node.classFlowFeedWrapper && d.node.classFlowFeedWrapper.learningCourseFlowFeed && d.node.classFlowFeedWrapper.learningCourseFlowFeed.edges) || [];
       const nodes = edges.map(({ node: n }) => ({
         id: n.id, label: n.label || 'Untitled', depth: n.depth || 1, type: n.resourceType, parent: n.parent && n.parent.id,
@@ -390,7 +395,7 @@
       let after = null;
       for (let page = 0; page < 20; page++) {
         const d = await gql(GRADES_Q, { studentId: u.id, first: 100, after, filters: {
-          contentTypes: 'ASSESSMENT', states: ['PUBLISHED', 'ARCHIVED'], isEvaluationEnabled: true, courseArchivalState: 'ALL' } }, 'ttGrades');
+          contentTypes: 'ASSESSMENT', states: ['PUBLISHED', 'ARCHIVED'], isEvaluationEnabled: true, courseArchivalState: 'ALL' } }, 'studentAssessmentResults');
         const a = d && d.node && d.node.assignments;
         if (!a) break;
         edges.push(...a.edges);
@@ -415,7 +420,7 @@
       for (let i = 0; i < ids.length; i += 25) {
         const chunk = ids.slice(i, i + 25);
         const parts = chunk.map((id, j) => `t${j}: node(id: "${String(id).replace(/\D/g, '')}", type: ${TOOL_ENTITY[need.get(id)]}) { id ${TOOL_FIELDS[need.get(id)]} }`);
-        const d = await gql(`query ttGradeTools { ${parts.join('\n')} }`, {}, 'ttGradeTools').catch(() => null);
+        const d = await gql(`query assessmentToolDetails { ${parts.join('\n')} }`, {}, 'assessmentToolDetails').catch(() => null);
         chunk.forEach((id, j) => { const n = d && d[`t${j}`]; if (n) defs[id] = toolDef(need.get(id), n); });
       }
       try { TT.lsSet('tt:gradeTools', defs); } catch {}
@@ -432,10 +437,10 @@
       const c = ((TT.lsGet('tt:coursesCache', null) || {}).courses || []).find((x) => x.id === courseId);
       const lc = c && (Array.isArray(c.learningCourse) ? c.learningCourse[0] : c.learningCourse);
       if (!lc || !lc.id) throw new Error('No learning course');
-      const d = await gql(`query ttCourseHome($id: ID!) { node(id: $id, type: LEARNING_COURSE) { id ... on LearningCourse {
+      const d = await gql(`query classHomeDetails($id: ID!) { node(id: $id, type: LEARNING_COURSE) { id ... on LearningCourse {
         homepageLayout { id widgets { id widgetType showWidget contents { id
           ... on HomepageWidgetAttachmentContent { attachment { id url title type thumbUrl description } }
-          ... on HomepageWidgetCustomContent { payload } } } } } } }`, { id: lc.id }, 'ttCourseHome');
+          ... on HomepageWidgetCustomContent { payload } } } } } } }`, { id: lc.id }, 'classHomeDetails');
       const widgets = (d && d.node && d.node.homepageLayout && d.node.homepageLayout.widgets) || [];
       const out = { description: '', links: [], banner: null };
       const decode = (s) => { try { return new TextDecoder().decode(Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0))); } catch { return ''; } };
@@ -462,9 +467,9 @@
     async markDone(item) {
       if (!item || !item.submissionId) throw new Error('No submission id');
       if (item.needsSubmission) throw new Error('Refusing: this item takes a real submission');
-      const d = await gql(`mutation ttMarkDone($id: ID!) { platform {
+      const d = await gql(`mutation submitStudentAssignment($id: ID!) { platform {
         editStudentAssignmentSubmission(input: { id: $id, status: SUBMITTED, checkForSimilarity: false, isWorksheet: false }) { id status } } }`,
-      { id: item.submissionId }, 'ttMarkDone');
+      { id: item.submissionId }, 'submitStudentAssignment');
       return d;
     },
   };
