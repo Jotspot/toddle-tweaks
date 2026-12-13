@@ -122,8 +122,11 @@ jobs:
           for a in ~/Applications/"Toddle Tweaks.app" "$RUNNER_TEMP/stale/Toddle Tweaks.app"; do
             "$LSR" -f "$a"; pluginkit -a "$a"/Contents/PlugIns/*.appex
           done
-          echo "Before:"; pluginkit -mAvvv -i "$EXT" | grep 'Path = ' || true
+          copies() { "$LSR" -dump | awk '/^path:/ { p = $0 } /^identifier: +app\.toddletweaks\.safari( |$)/ { print p }' | sort -u; }
+          echo "Before:"; copies | tee before.txt
+          grep -q "$RUNNER_TEMP/stale" before.txt
           bash scripts/safari/update.sh --repair
-          echo "After:"; pluginkit -mAvvv -i "$EXT" | grep 'Path = ' | tee paths.txt
-          grep -q "$HOME/Applications/Toddle Tweaks.app" paths.txt
-          ! grep -q "$RUNNER_TEMP/stale" paths.txt
+          echo "After:"; copies | tee after.txt
+          pluginkit -mAvvv -i "$EXT" | grep 'Path = '
+          grep -q "$HOME/Applications/Toddle Tweaks.app" after.txt
+          ! grep -q "$RUNNER_TEMP/stale" after.txt

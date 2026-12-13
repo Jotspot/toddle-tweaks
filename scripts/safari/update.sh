@@ -44,16 +44,32 @@ newer() {
 # Xcode registers every app it builds, and in --identity mode its build product is unsigned. When
 # macOS picks that copy (same ID and version), Safari hides it, and the next build deletes it:
 # either way Toddle Tweaks vanishes from Safari after an update.
+APP_ID="${EXT_ID%.Extension}"
+# Paths of every copy of the app that LaunchServices knows about.
+registered_copies() {
+  "$LSREGISTER" -dump 2>/dev/null | awk -v want="$APP_ID" '
+    function flush() { if (id == want && p != "") print p; p = ""; id = "" }
+    /^-----/ { flush() }
+    /^path:/ { sub(/^path:[ \t]*/, ""); sub(/ \(0x[0-9a-fA-F]+\)$/, ""); p = $0 }
+    /^identifier:/ { id = $2 }
+    END { flush() }'
+}
 settle() {
   for copy in "$SRC/dist/safari-xcode/build/Build/Products/Release/Toddle Tweaks.app" \
               "$SRC/dist/safari-app/Toddle Tweaks.app"; do
     if [ -d "$copy" ]; then "$LSREGISTER" -u "$copy" >/dev/null 2>&1 || true; fi
   done
   rm -rf "$SRC/dist/safari-xcode/build" "$SRC/dist/safari-app"
+  registered_copies | sort -u | while read -r copy; do
+    [ "$copy" = "$APP" ] && continue
+    log "Forgetting stale copy: $copy"
+    for ext in "$copy"/Contents/PlugIns/*.appex; do pluginkit -r "$ext" >/dev/null 2>&1 || true; done
+    "$LSREGISTER" -u "$copy" >/dev/null 2>&1 || true
+  done
   pluginkit -mAvvv -i "$EXT_ID" 2>/dev/null | sed -n 's/^[[:space:]]*Path = //p' | while read -r p; do
     case "$p" in
       "$APP"/*) ;;
-      *) log "Forgetting stale copy: $p"; pluginkit -r "$p" >/dev/null 2>&1 || true ;;
+      *) log "Forgetting stale extension: $p"; pluginkit -r "$p" >/dev/null 2>&1 || true ;;
     esac
   done
   "$LSREGISTER" -f "$APP" || true
