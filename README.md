@@ -52,6 +52,7 @@ Toddle Tweaks isn't on the Mac App Store, so you build it once on your own Mac a
    ```
    Either way it signs with that certificate directly, so Xcode doesn't need to be signed in. (A 10-character team ID, e.g. `--team ABCDE12345`, also works, but then Xcode does the signing and needs that team's Apple ID in Xcode → Settings → Accounts.)
 3. Open `~/Applications/Toddle Tweaks.app` once, then turn the extension on in **Safari → Settings → Extensions** and allow it on `web.toddleapp.com`.
+   Using Safari profiles? Each profile has its own extensions and settings: turn it on in **Safari → Settings → Profiles →** *your profile* **→ Extensions** too. The welcome page (Classic or Classroom look) opens in only one profile; in the others, open Toddle Tweaks' Settings and click **Show the welcome page**.
 
 It checks for a new release every day and at login, rebuilds, and shows a notification; restart Safari to use the new version. The log is in `~/Library/Application Support/Toddle Tweaks/update.log`. To stop the checks: `scripts/safari/install-updater.sh --uninstall`.
 
