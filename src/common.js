@@ -75,7 +75,22 @@ TT.settings = { ...TT.DEFAULTS };
 TT.loadSettings = () => new Promise((resolve) => {
   try {
     chrome.storage.sync.get('settings', (r) => {
-      TT.settings = { ...TT.DEFAULTS, ...((r && r.settings) || {}) };
+      const stored = (r && r.settings) || {};
+      // Extension storage that was never set up here (no migration marker) but a full copy in the
+      // page's localStorage: the browser wiped extension storage, e.g. Safari when the extension is
+      // switched off and on in a profile. Restore that copy; anything stored since (the welcome page's
+      // choice) still wins.
+      let mirror = {};
+      if (!stored.migratedV21) {
+        try {
+          const m = JSON.parse(localStorage.getItem('tt:settings') || '{}');
+          if (m && m.migratedV21) mirror = m;
+        } catch {}
+      }
+      TT.settings = { ...TT.DEFAULTS, ...mirror, ...stored };
+      if (mirror.migratedV21) {
+        try { chrome.storage.sync.set({ settings: TT.settings }); } catch {}
+      }
       // One-time v2.1 migration: Intercom chat back on by default, floating to-do button retired.
       if (!TT.settings.migratedV21) {
         TT.settings = { ...TT.settings, todoButton: false, migratedV21: true };
