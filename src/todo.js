@@ -35,8 +35,8 @@
     const sod = startOfDay(now);
     const diffDays = Math.round((startOfDay(t) - sod) / DAY);
     if (t < now) {
-      const late = Math.floor((now - t) / DAY);
-      if (late === 0) return `Due ${fmtTime(t)} today`;
+      const late = -diffDays;
+      if (late === 0) return `Due ${fmtTime(t)} today (overdue)`;
       return `${late} day${late === 1 ? '' : 's'} late`;
     }
     if (diffDays === 0) return `Due today, ${fmtTime(t)}`;
