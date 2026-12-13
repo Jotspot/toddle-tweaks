@@ -130,3 +130,9 @@ jobs:
           pluginkit -mAvvv -i "$EXT" | grep 'Path = '
           grep -q "$HOME/Applications/Toddle Tweaks.app" after.txt
           ! grep -q "$RUNNER_TEMP/stale" after.txt
+
+      - name: One-line installer downloads and runs (uninstall path)
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/safari/install.sh" \
+            | TT_REF="${{ github.sha }}" bash -s -- --uninstall | tee out.txt
+          grep -q "Removed the daily update check" out.txt

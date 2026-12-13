@@ -42,21 +42,21 @@ Toddle Tweaks isn't on the Mac App Store, so you build it once on your own Mac a
    security find-identity -v -p codesigning
    ```
    If no `Apple Development: …` line shows up, open Xcode → **Settings → Accounts**, sign in, select your team, then **Manage Certificates → + → Apple Development**.
-2. Clone this repo and run the installer. Either let it find your certificate:
+2. Run the installer in Terminal. No need to clone this repo. Either let it find your certificate:
    ```bash
-   scripts/safari/install-updater.sh --team
+   curl -fsSL https://raw.githubusercontent.com/Jotspot/toddle-tweaks/main/scripts/safari/install.sh | bash
    ```
    or pick one yourself, using the 40-character code at the start of its line in the list above:
    ```bash
-   scripts/safari/install-updater.sh --team 0123456789ABCDEF0123456789ABCDEF01234567
+   curl -fsSL https://raw.githubusercontent.com/Jotspot/toddle-tweaks/main/scripts/safari/install.sh | bash -s -- --team 0123456789ABCDEF0123456789ABCDEF01234567
    ```
-   Either way it signs with that certificate directly, so Xcode doesn't need to be signed in. (A 10-character team ID, e.g. `--team ABCDE12345`, also works, but then Xcode does the signing and needs that team's Apple ID in Xcode → Settings → Accounts.)
+   Either way it signs with that certificate directly, so Xcode doesn't need to be signed in. (A 10-character team ID, e.g. `--team ABCDE12345`, also works, but then Xcode does the signing and needs that team's Apple ID in Xcode → Settings → Accounts.) Already have a clone? `scripts/safari/install-updater.sh --team` does the same.
 3. Open `~/Applications/Toddle Tweaks.app` once, then turn the extension on in **Safari → Settings → Extensions** and allow it on `web.toddleapp.com`.
    Using Safari profiles? Each profile has its own extensions and settings: turn it on in **Safari → Settings → Profiles →** *your profile* **→ Extensions** too. The welcome page (Classic or Classroom look) opens in only one profile; in the others, open Toddle Tweaks' Settings and click **Show the welcome page**.
 
-It checks for a new release every day and at login, rebuilds, and shows a notification; restart Safari to use the new version. The log is in `~/Library/Application Support/Toddle Tweaks/update.log`. To stop the checks: `scripts/safari/install-updater.sh --uninstall`.
+It checks for a new release every day and at login, rebuilds, and shows a notification; restart Safari to use the new version. The log is in `~/Library/Application Support/Toddle Tweaks/update.log`. The updater keeps itself up to date too, so you never need to run the installer again. If Toddle Tweaks ever goes missing from Safari, run `~/Library/Application\ Support/Toddle\ Tweaks/update.sh --repair`. To stop the checks, run the one-liner with `bash -s -- --uninstall`.
 
-No Xcode? `scripts/safari/install-updater.sh --prebuilt` installs the unsigned app attached to each release instead. Safari only runs it with **Develop → Allow Unsigned Extensions** turned on, and it switches that off every time Safari quits.
+No Xcode? Run the one-liner with `bash -s -- --prebuilt` to install the unsigned app attached to each release instead. Safari only runs it with **Develop → Allow Unsigned Extensions** turned on, and it switches that off every time Safari quits.
 
 ## Screenshots
 
