@@ -111,3 +111,19 @@ jobs:
           codesign -dvv "$APP" 2>&1 | grep 'Authority=TT Test Signing'
           codesign -dvv "$APP"/Contents/PlugIns/*.appex 2>&1 | grep 'Authority=TT Test Signing'
           codesign -d --entitlements - "$APP"/Contents/PlugIns/*.appex 2>&1 | grep -q app-sandbox
+
+      - name: Repair leaves only the ~/Applications copy registered
+        run: |
+          EXT=app.toddletweaks.safari.Extension
+          mkdir -p ~/Applications "$RUNNER_TEMP/stale"
+          ditto "dist/safari-app/Toddle Tweaks.app" ~/Applications/"Toddle Tweaks.app"
+          ditto "dist/safari-app/Toddle Tweaks.app" "$RUNNER_TEMP/stale/Toddle Tweaks.app"
+          LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+          for a in ~/Applications/"Toddle Tweaks.app" "$RUNNER_TEMP/stale/Toddle Tweaks.app"; do
+            "$LSR" -f "$a"; pluginkit -a "$a"/Contents/PlugIns/*.appex
+          done
+          echo "Before:"; pluginkit -mAvvv -i "$EXT" | grep 'Path = ' || true
+          bash scripts/safari/update.sh --repair
+          echo "After:"; pluginkit -mAvvv -i "$EXT" | grep 'Path = ' | tee paths.txt
+          grep -q "$HOME/Applications/Toddle Tweaks.app" paths.txt
+          ! grep -q "$RUNNER_TEMP/stale" paths.txt

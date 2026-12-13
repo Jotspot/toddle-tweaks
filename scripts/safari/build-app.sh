@@ -80,6 +80,10 @@ APP="$PROJ/build/Build/Products/Release/Toddle Tweaks.app"
 [ -d "$APP" ] || { echo "No app at $APP" >&2; exit 1; }
 mkdir -p "$OUT"
 ditto "$APP" "$OUT/Toddle Tweaks.app"
+# Xcode registered its build product with macOS. Drop it so Safari can't pick that copy
+# (unsigned in --identity mode) over the one you install.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" >/dev/null 2>&1 || true
+rm -rf "$APP"
 
 if [ -n "$IDENTITY" ]; then
   # Inside out: the extension first, then the app. Keep the entitlements (sandbox) Xcode gave each.
