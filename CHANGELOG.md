@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.3
+- Settings are kept when the browser wipes the extension's storage. Safari does this when you switch Toddle Tweaks off and on in a profile; your settings now come back instead of resetting to the defaults
+- Safari (Mac): a self-built app that updates itself, installed with one line in Terminal. See "Safari on a Mac" in the README
+
 ## 2.7.2
 - Classwork, People, Timetable, Attendance, Calendar, Finals and the rest load again: Toddle had started refusing the requests Toddle Tweaks makes for them
 - Announcements in the Stream show their attachments: links, Docs, slides, images, videos and audio appear as tiles you can open
