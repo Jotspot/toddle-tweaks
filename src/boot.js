@@ -46,7 +46,12 @@
 
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === 'sync' && ch.settings) {
-      TT.settings = { ...TT.DEFAULTS, ...ch.settings.newValue };
+      const next = ch.settings.newValue;
+      // Storage wiped (Safari does this when the extension is switched off and on): keep the copy in
+      // localStorage so TT.loadSettings can restore it. A partial save before storage is set up again
+      // (the welcome page's one choice) is merged into that copy rather than replacing it.
+      if (!next) return;
+      TT.settings = next.migratedV21 ? { ...TT.DEFAULTS, ...next } : { ...TT.settings, ...next };
       try { localStorage.setItem('tt:settings', JSON.stringify(TT.settings)); } catch {}
       applyClasses(TT.settings);
       if (TT.gc) TT.gc.render();
