@@ -43,6 +43,7 @@ const anchor = (v) => 'v' + v.replace(/\./g, '-');
 const ICONS = {
   star: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
   build: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
+  route: 'M9.78 11.16l-1.42 1.42c-0.68-0.69-1.34-1.58-1.79-2.94l1.94-0.49C8.83 10.04 9.28 10.65 9.78 11.16zM11 6L7 2 3 6h3.02C6.04 6.81 6.1 7.54 6.21 8.17l1.94-0.49C8.08 7.2 8.03 6.63 8.02 6H11zm10 0l-4-4-4 4h2.99c-0.1 3.68-1.28 4.75-2.54 5.88-0.5 0.44-1.01 0.92-1.45 1.55-0.34-0.49-0.73-0.88-1.13-1.24L9.46 13.6C10.39 14.45 11 15.14 11 17h0v5h2v-5c0-2.02 0.71-2.66 1.79-3.63 1.38-1.24 3.08-2.78 3.2-7.37H21z',
 };
 
 const post = (r, i) => {
@@ -52,7 +53,7 @@ const post = (r, i) => {
   return `
       <article class="post" id="${anchor(r.version)}" style="--c:${color}">
         <header>
-          <span class="av"><svg viewBox="0 0 24 24"><path d="${isPatch ? ICONS.build : ICONS.star}"/></svg></span>
+          <span class="av"><svg viewBox="0 0 24 24"><path d="${r.version === current && isPatch ? ICONS.route : isPatch ? ICONS.build : ICONS.star}"/></svg></span>
           <div><b>Version ${esc(r.version)}${r.version === current ? ' <span class="chip">Latest</span>' : ''}</b><small>${r.note ? inline(r.note) : isPatch ? 'Fixes and polish' : 'New features'}</small></div>
           <a class="perma" href="#${anchor(r.version)}" title="Link to this version" aria-label="Link to version ${esc(r.version)}">#</a>
         </header>

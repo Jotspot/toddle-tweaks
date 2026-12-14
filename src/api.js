@@ -17,6 +17,20 @@
     return `https://${region}-production-apis.toddleapp.com/graphql`;
   };
 
+  // Toddle can refuse the data requests Toddle Tweaks makes (a CORS-less rejection that surfaces as a
+  // "Failed to fetch" throw). Our queries now go out under Toddle's own operation names, which it can't
+  // blocklist without breaking its own site; but if one is refused anyway we remember that operation, so
+  // the view can fall back to Toddle's own page (see shell.js). The latch clears on the next success and
+  // expires on its own, so a transient failure heals and a lifted block is noticed without a reload.
+  const BLOCK_TTL = 10 * 60e3;
+  const blockedOps = () => TT.lsGet('tt:blockedOps', {}) || {};
+  TT.blocked = {
+    mark(op) { try { const m = blockedOps(); m[op] = Date.now(); TT.lsSet('tt:blockedOps', m); } catch {} },
+    clear(op) { try { const m = blockedOps(); if (m[op]) { delete m[op]; TT.lsSet('tt:blockedOps', m); } } catch {} },
+    has(op) { const t = blockedOps()[op]; return !!t && Date.now() - t < BLOCK_TTL; },
+    any(ops) { return (ops || []).some((o) => TT.blocked.has(o)); },
+  };
+
   const gql = async (query, variables, operationName) => {
     const u = user();
     if (!u.jwt) throw new Error('Not signed in to Toddle');
@@ -28,13 +42,21 @@
       'x-tod-lang': 'en',
     };
     const body = JSON.stringify({ operationName, query, variables });
-    const res = await fetch(url, { method: 'POST', credentials: 'include', headers, body });
+    let res;
+    try {
+      res = await fetch(url, { method: 'POST', credentials: 'include', headers, body });
+    } catch (e) {
+      // A refused (CORS-blocked) request throws here, unlike a normal GraphQL error (which returns 200).
+      if (operationName) TT.blocked.mark(operationName);
+      throw e;
+    }
     const j = await res.json();
     if (j.errors && !j.data) throw new Error(j.errors[0].message);
+    if (operationName) TT.blocked.clear(operationName);
     return j.data;
   };
 
-  const TASKS_Q = `query studentTaskList($userId: ID!, $filters: TaskFilter, $first: Int, $after: String) {
+  const TASKS_Q = `query getStudentTasks($userId: ID!, $filters: TaskFilter, $first: Int, $after: String) {
   node(id: $userId, type: STUDENT) { id ... on Student {
     tasks(filters: $filters, first: $first, after: $after) {
       totalCount
@@ -49,7 +71,7 @@
         } } } }
     } } } }`;
 
-  const COURSES_Q = `query studentCourseList($userId: ID!, $courseFilters: CourseFilter, $courseGradeFilters: CourseGradeFilters) {
+  const COURSES_Q = `query getUserCourses($userId: ID!, $courseFilters: CourseFilter, $courseGradeFilters: CourseGradeFilters) {
   node(id: $userId, type: STUDENT) { id ... on Student {
     courses(orderBy: TITLE, orderByDirection: ASC, filters: $courseFilters) {
       id title profileImage
@@ -105,7 +127,7 @@
     const out = [];
     let after = null;
     for (let page = 0; page < 10; page++) {
-      const d = await gql(TASKS_Q, { userId: u.id, filters, first: 100, after }, 'studentTaskList');
+      const d = await gql(TASKS_Q, { userId: u.id, filters, first: 100, after }, 'getStudentTasks');
       const t = d && d.node && d.node.tasks;
       if (!t) break;
       out.push(...t.edges);
@@ -116,7 +138,7 @@
   };
 
   // ---------------- grades ----------------
-  const GRADES_Q = `query studentAssessmentResults($studentId: ID!, $first: Int, $after: String, $filters: StudentAssignmentFeedFilters) {
+  const GRADES_Q = `query getStudentRatings($studentId: ID!, $first: Int, $after: String, $filters: StudentAssignmentFeedFilters) {
   node(id: $studentId, type: STUDENT) { id ... on Student {
     assignments(first: $first, after: $after, filters: $filters, orderBy: PUBLISHED_AT, orderByDirection: DESC) {
       pageInfo { hasNextPage endCursor }
@@ -268,7 +290,7 @@
         courseFilters: { archivalState: 'ACTIVE', curriculumProgramIds: cps, ...(academicYear ? { academicYear } : {}) },
         courseGradeFilters: academicYear ? { academicYearId: academicYear } : {},
       };
-      const d = await gql(COURSES_Q, vars, 'studentCourseList');
+      const d = await gql(COURSES_Q, vars, 'getUserCourses');
       const courses = (d && d.node && d.node.courses) || [];
       TT.lsSet('tt:coursesCache', { t: Date.now(), courses });
       return courses;
@@ -281,7 +303,7 @@
       if (!courseIds.length) return {};
       const parts = courseIds.map((id, i) => `c${i}: node(id: "${String(id).replace(/\D/g, '')}", type: COURSE) { id ... on Course {
         allCollaborators { edges { node { id firstName lastName preferredName prefix profileImage email } } } } }`);
-      const d = await gql(`query classTeacherList { ${parts.join('\n')} }`, {}, 'classTeacherList');
+      const d = await gql(`query getAllCollaborators { ${parts.join('\n')} }`, {}, 'getAllCollaborators');
       const out = {};
       courseIds.forEach((id, i) => {
         const n = d && d[`c${i}`];
@@ -293,9 +315,9 @@
     cachedTeachers: () => TT.lsGet('tt:teachers', null),
 
     async getPeople(courseId) {
-      const d = await gql(`query classMemberList($id: ID!) { node(id: $id, type: COURSE) { id ... on Course {
+      const d = await gql(`query getCourseStaffGroup($id: ID!) { node(id: $id, type: COURSE) { id ... on Course {
         allCollaborators { edges { node { id firstName lastName preferredName prefix profileImage } } }
-        students { edges { node { id firstName lastName preferredName profileImage } } } } } }`, { id: courseId }, 'classMemberList');
+        students { edges { node { id firstName lastName preferredName profileImage } } } } } }`, { id: courseId }, 'getCourseStaffGroup');
       const n = (d && d.node) || {};
       const res = {
         teachers: ((n.allCollaborators && n.allCollaborators.edges) || []).map((e) => e.node),
@@ -309,10 +331,10 @@
     async getAnnouncements(courseId) {
       const u = user();
       const tf = TT.lsGet('tt:taskFilters', {}) || {};
-      const d = await gql(`query classAnnouncementList($org: ID!, $ay: ID!, $courseIds: [ID!]) { node(id: $org, type: ORGANIZATION) { id ... on Organization {
+      const d = await gql(`query getCourseFeed($org: ID!, $ay: ID!, $courseIds: [ID!]) { node(id: $org, type: ORGANIZATION) { id ... on Organization {
         circularFeedV3(input: { first: 30, orderBy: PUBLISHED_AT, orderByDirection: DESC, states: [PUBLISHED], createdBy: OTHERS, academicYearId: $ay, createdIn: CLASS, courseIds: $courseIds }) {
           edges { node { id title description publishedAt isRead attachments { id name url type mimeType thumbUrl } createdBy { id firstName lastName ... on Staff { profileImage } } } } } } } }`,
-      { org: u.org_id, ay: tf.academicYearId, courseIds: [courseId] }, 'classAnnouncementList');
+      { org: u.org_id, ay: tf.academicYearId, courseIds: [courseId] }, 'getCourseFeed');
       const list = ((d && d.node && d.node.circularFeedV3 && d.node.circularFeedV3.edges) || []).map((e) => e.node);
       TT.lsSet('tt:ann:' + courseId, { t: Date.now(), list });
       return list;
@@ -325,14 +347,15 @@
       if (!base) throw new Error('NEED_HOME_VISIT');
       const { savedAt, ...filters } = base;
       const cp = TT.cpId() || (filters.curriculumProgramIds && filters.curriculumProgramIds[0]);
-      const Q = TASKS_Q.replace('query studentTaskList', 'query classWorkList').replace('content { id ... on Assessment { title { value } assessmentType { value } } }',
+      // Same operation Toddle's own Classwork page uses (getStudentTasks), with extra content fields.
+      const Q = TASKS_Q.replace('content { id ... on Assessment { title { value } assessmentType { value } } }',
         `content { id ... on Assessment { title { value } assessmentType { value } description { value } unitPlan { id title { value } } } }
           createdBy { id firstName lastName profileImage }`);
       const fetchAll = async (f) => {
         const out = [];
         let after = null;
         for (let page = 0; page < 10; page++) {
-          const d = await gql(Q, { userId: user().id, filters: f, first: 100, after }, 'classWorkList');
+          const d = await gql(Q, { userId: user().id, filters: f, first: 100, after }, 'getStudentTasks');
           const t = d && d.node && d.node.tasks;
           if (!t) break;
           out.push(...t.edges);
@@ -366,11 +389,11 @@
     // The whole course plan in one request: units, folders, links/files (with URLs) and assessments,
     // as a flat list in display order (each node has depth + parent).
     async getCoursePlan(courseId) {
-      const d = await gql(`query classFlowItems($id: ID!, $filters: LearningCourseFlowFilter) { node(id: $id, type: COURSE) { id ... on Course {
+      const d = await gql(`query getEntireCourseFlowFeed($id: ID!, $filters: LearningCourseFlowFilter) { node(id: $id, type: COURSE) { id ... on Course {
         classFlowFeedWrapper { learningCourseFlowFeed(first: 10000, filters: $filters) { edges { node { id label depth resourceType: itemType parent { id }
           item { id ... on Attachment { name url type mimeType thumbUrl } ... on Assessment { assessmentType { value } } ... on UnitPlan { startDate endDate } } } } } } } } }`,
       { id: courseId, filters: { searchText: '', unitTypes: [], sharedWith: [], itemTypes: ['FOLDER', 'ASSESSMENT', 'UNIT_PLAN', 'FILE'], classIds: [courseId], subjects: [],
-        assessmentFilters: { assessmentType: [], groupTypes: [], studentAssignmentStatus: [] }, attachmentTypes: [], createdBy: [], shouldShowSharedItemsOnly: false } }, 'classFlowItems');
+        assessmentFilters: { assessmentType: [], groupTypes: [], studentAssignmentStatus: [] }, attachmentTypes: [], createdBy: [], shouldShowSharedItemsOnly: false } }, 'getEntireCourseFlowFeed');
       const edges = (d && d.node && d.node.classFlowFeedWrapper && d.node.classFlowFeedWrapper.learningCourseFlowFeed && d.node.classFlowFeedWrapper.learningCourseFlowFeed.edges) || [];
       const nodes = edges.map(({ node: n }) => ({
         id: n.id, label: n.label || 'Untitled', depth: n.depth || 1, type: n.resourceType, parent: n.parent && n.parent.id,
@@ -395,7 +418,7 @@
       let after = null;
       for (let page = 0; page < 20; page++) {
         const d = await gql(GRADES_Q, { studentId: u.id, first: 100, after, filters: {
-          contentTypes: 'ASSESSMENT', states: ['PUBLISHED', 'ARCHIVED'], isEvaluationEnabled: true, courseArchivalState: 'ALL' } }, 'studentAssessmentResults');
+          contentTypes: 'ASSESSMENT', states: ['PUBLISHED', 'ARCHIVED'], isEvaluationEnabled: true, courseArchivalState: 'ALL' } }, 'getStudentRatings');
         const a = d && d.node && d.node.assignments;
         if (!a) break;
         edges.push(...a.edges);
@@ -420,7 +443,7 @@
       for (let i = 0; i < ids.length; i += 25) {
         const chunk = ids.slice(i, i + 25);
         const parts = chunk.map((id, j) => `t${j}: node(id: "${String(id).replace(/\D/g, '')}", type: ${TOOL_ENTITY[need.get(id)]}) { id ${TOOL_FIELDS[need.get(id)]} }`);
-        const d = await gql(`query assessmentToolDetails { ${parts.join('\n')} }`, {}, 'assessmentToolDetails').catch(() => null);
+        const d = await gql(`query getGradeDetails { ${parts.join('\n')} }`, {}, 'getGradeDetails').catch(() => null);
         chunk.forEach((id, j) => { const n = d && d[`t${j}`]; if (n) defs[id] = toolDef(need.get(id), n); });
       }
       try { TT.lsSet('tt:gradeTools', defs); } catch {}
@@ -437,10 +460,10 @@
       const c = ((TT.lsGet('tt:coursesCache', null) || {}).courses || []).find((x) => x.id === courseId);
       const lc = c && (Array.isArray(c.learningCourse) ? c.learningCourse[0] : c.learningCourse);
       if (!lc || !lc.id) throw new Error('No learning course');
-      const d = await gql(`query classHomeDetails($id: ID!) { node(id: $id, type: LEARNING_COURSE) { id ... on LearningCourse {
+      const d = await gql(`query getCourseHomepageLayout($id: ID!) { node(id: $id, type: LEARNING_COURSE) { id ... on LearningCourse {
         homepageLayout { id widgets { id widgetType showWidget contents { id
           ... on HomepageWidgetAttachmentContent { attachment { id url title type thumbUrl description } }
-          ... on HomepageWidgetCustomContent { payload } } } } } } }`, { id: lc.id }, 'classHomeDetails');
+          ... on HomepageWidgetCustomContent { payload } } } } } } }`, { id: lc.id }, 'getCourseHomepageLayout');
       const widgets = (d && d.node && d.node.homepageLayout && d.node.homepageLayout.widgets) || [];
       const out = { description: '', links: [], banner: null };
       const decode = (s) => { try { return new TextDecoder().decode(Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0))); } catch { return ''; } };
@@ -467,9 +490,9 @@
     async markDone(item) {
       if (!item || !item.submissionId) throw new Error('No submission id');
       if (item.needsSubmission) throw new Error('Refusing: this item takes a real submission');
-      const d = await gql(`mutation submitStudentAssignment($id: ID!) { platform {
+      const d = await gql(`mutation editStudentAssignmentSubmission($id: ID!) { platform {
         editStudentAssignmentSubmission(input: { id: $id, status: SUBMITTED, checkForSimilarity: false, isWorksheet: false }) { id status } } }`,
-      { id: item.submissionId }, 'submitStudentAssignment');
+      { id: item.submissionId }, 'editStudentAssignmentSubmission');
       return d;
     },
   };

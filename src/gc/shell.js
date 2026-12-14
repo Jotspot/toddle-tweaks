@@ -15,6 +15,21 @@
   // ---------------- routing ----------------
   let forced = null; // { path, view } — for tabs Toddle has no route for (People)
 
+  // Which Toddle operation each view depends on. If Toddle refuses one (api.js records it in TT.blocked),
+  // that view falls back to Toddle's own page below, instead of sitting on a "couldn't load" message.
+  // The shared names (getStudentTasks, getUserCourses, getEntireCourseFlowFeed) are ones Toddle sends
+  // itself and so can't refuse without breaking its own site; the rest are the ones that could be blocked.
+  const VIEW_OPS = {
+    home: ['getUserCourses'],
+    todo: ['getStudentTasks'],
+    stream: ['getCourseFeed', 'getCourseHomepageLayout'],
+    classwork: ['getStudentTasks'],
+    people: ['getCourseStaffGroup'],
+    'course-plan': ['getEntireCourseFlowFeed'],
+    grades: ['getStudentRatings', 'getGradeDetails'],
+  };
+  const viewBlocked = (v) => !!(TT.blocked && TT.blocked.any(VIEW_OPS[v] || []));
+
   gc.route = () => {
     const p = location.pathname.replace(/\/+$/, '');
     const q = new URLSearchParams(location.search);
@@ -25,11 +40,13 @@
     if (/^\/platform\/\d+\/courses$/.test(p)) {
       const tt = q.get('tt');
       const v = { todo: 'todo', calendar: 'calendar', finals: 'finals', grades: 'grades' }[tt] || 'home';
+      // Blocked by Toddle? Show Toddle's own home instead of an empty Classroom page.
+      if (viewBlocked(v)) return { cp, view: null, key: 'pass:' + p };
       // A class's Scores page in PowerSchool-style Grades has its own address (&class=), so Back works.
       return { cp, view: v, key: 'home:' + (tt || '') + (v === 'grades' && q.get('class') ? `:${q.get('class')}:${q.get('term') || ''}` : '') };
     }
     // Toddle's gradebook → everything on one page (?tt=classic shows Toddle's).
-    if ((m = p.match(/^\/platform\/\d+\/student-progress-summary(?:\/|$)/)) && q.get('tt') !== 'classic' && TT.gradesOn()) {
+    if ((m = p.match(/^\/platform\/\d+\/student-progress-summary(?:\/|$)/)) && q.get('tt') !== 'classic' && TT.gradesOn() && !viewBlocked('grades')) {
       const lc = (p.match(/\/all-assessments\/(\d+)/) || [])[1] || null;
       return { cp, view: 'grades', lc, key: 'grades:' + (lc || '') };
     }
@@ -41,9 +58,11 @@
       let view = m[2] === 'classroom' ? 'classwork' : 'stream';
       if (q.get('tt') === 'people' || (forced && forced.path === p && forced.view === 'people')) view = 'people';
       if (q.get('tt') === 'classic') return { cp, courseId, view: null, sub: m[2] === 'home' ? 'stream' : 'classroom', key: 'pass:' + p };
+      // Blocked by Toddle? Fall back to Toddle's own class page (same as ?tt=classic).
+      if (viewBlocked(view)) return { cp, courseId, view: null, sub: m[2] === 'home' ? 'stream' : 'classroom', key: 'pass:' + p };
       return { cp, courseId, view, key: view + ':' + courseId };
     }
-    if ((m = p.match(/^\/platform\/\d+\/courses\/(\d+)\/course-plan(?:\/flow)?$/)) && TT.settings.gcNativeCoursePlan !== false && q.get('tt') !== 'classic') {
+    if ((m = p.match(/^\/platform\/\d+\/courses\/(\d+)\/course-plan(?:\/flow)?$/)) && TT.settings.gcNativeCoursePlan !== false && q.get('tt') !== 'classic' && !viewBlocked('course-plan')) {
       return { cp, courseId: m[1], view: 'course-plan', key: 'course-plan:' + m[1] };
     }
     // An assignment is a full-screen Toddle modal over its old Assignments page. Draw our Classwork
