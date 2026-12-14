@@ -289,13 +289,15 @@
   TT.renderTodo = (container, mode = 'panel', opts = {}) => {
     const rerender = () => draw();
     const draw = () => {
+      const active = document.activeElement;
+      const focusKey = active && container.contains(active) ? active.getAttribute('data-tt-focus') : null;
       container.textContent = '';
       container.classList.add('tt-todo', 'tt-todo-' + mode);
       const courseFilter = opts.courseId || view.course;
 
       const header = h('div', { class: 'tt-todo-header' });
       const title = h('div', { class: 'tt-todo-title' }, mode === 'page' || mode === 'gc' ? 'To-do' : opts.courseId ? 'Smart to-do · this class' : 'Smart to-do');
-      const refreshBtn = h('button', { class: 'tt-icon-btn' + (loading ? ' spin' : ''), title: 'Refresh', onClick: () => TT.refreshTodo(true) }, icon('refresh'));
+      const refreshBtn = h('button', { class: 'tt-icon-btn' + (loading ? ' spin' : ''), title: 'Refresh', 'data-tt-focus': 'refresh', onClick: () => TT.refreshTodo(true) }, icon('refresh'));
       header.append(title, refreshBtn);
       if (mode === 'page' && TT.closeTodoPage) header.append(h('button', { class: 'tt-icon-btn', title: 'Close (Esc)', onClick: TT.closeTodoPage }, icon('close')));
       container.append(header);
@@ -329,15 +331,17 @@
           .map(([k, label, n]) => h('button', {
             class: 'tt-tab' + (view.tab === k ? ' active' : '') + (k === 'missing' && n ? ' alert' : ''),
             role: 'tab',
+            'aria-selected': view.tab === k ? 'true' : 'false',
+            'data-tt-focus': 'tab-' + k,
             onClick: () => { view.tab = k; saveView(); draw(); },
           }, label, n ? h('span', { class: 'tt-tab-n' }, String(n)) : null)));
       container.append(tabs);
 
       // filters
-      const courseSel = h('select', { class: 'tt-select', 'aria-label': 'Class', onChange: (e) => { view.course = e.target.value; saveView(); draw(); } },
+      const courseSel = h('select', { class: 'tt-select', 'aria-label': 'Class', 'data-tt-focus': 'course', onChange: (e) => { view.course = e.target.value; saveView(); draw(); } },
         h('option', { value: 'all' }, 'All classes'),
         courses.map(([id, t]) => h('option', { value: id, selected: view.course === id ? true : null }, t)));
-      const sortSel = h('select', { class: 'tt-select', 'aria-label': 'Sort', onChange: (e) => { view.sort = e.target.value; saveView(); draw(); } },
+      const sortSel = h('select', { class: 'tt-select', 'aria-label': 'Sort', 'data-tt-focus': 'sort', onChange: (e) => { view.sort = e.target.value; saveView(); draw(); } },
         [['smart', 'Smart (Today, This week…)'], ['due-asc', 'Due date — soonest first'], ['due-desc', 'Due date — latest first'],
           ['recent', 'Recently assigned'], ['class', 'By class'], ['type', 'By type (tests first)'], ['az', 'Title A–Z']]
           .map(([v, t]) => h('option', { value: v, selected: view.sort === v ? true : null }, t)));
@@ -413,6 +417,10 @@
 
       const age = Math.round((Date.now() - data.t) / 60000);
       container.append(h('div', { class: 'tt-foot' }, loading ? 'Refreshing…' : `Updated ${age < 1 ? 'just now' : age + ' min ago'}`, lastError ? ` · ${lastError}` : ''));
+      if (focusKey) {
+        const el = container.querySelector(`[data-tt-focus="${focusKey}"]`);
+        if (el) el.focus({ preventScroll: true });
+      }
     };
 
     draw();
