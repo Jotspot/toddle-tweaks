@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.4 (Service restoration)
+- Classwork, People, announcements, course plans, grades etc load again. Toddle started blocking Toddle Tweaks' requests; they have been updated to mirror vanilla Toddle calls.
+- If Toddle ever blocks one of these views again, that view falls back to Toddle's own page instead of sitting on "couldn't load", and tries again by itself a few minutes later
+- "gahh" — Jamie
+
 ## 2.7.3
 - Settings are kept when the browser wipes the extension's storage. Safari does this when you switch Toddle Tweaks off and on in a profile; your settings now come back instead of resetting to the defaults
 - Safari (Mac): a self-built app that updates itself, installed with one line in Terminal. See "Safari on a Mac" in the README
