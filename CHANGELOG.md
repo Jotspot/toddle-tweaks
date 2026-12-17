@@ -3,7 +3,7 @@
 ## 2.7.5
 - Small wording changes
 
-## 2.7.4 (Service restoration)
+## 2.7.4
 - Classwork, People, announcements, course plans, grades etc load again. Toddle started blocking Toddle Tweaks' requests; they have been updated to mirror vanilla Toddle calls.
 - If Toddle ever blocks one of these views again, that view falls back to Toddle's own page instead of sitting on "couldn't load", and tries again by itself a few minutes later
 - "gahh" — Jamie
