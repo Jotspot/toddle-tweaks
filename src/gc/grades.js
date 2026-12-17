@@ -2,7 +2,7 @@
  * Toddle Tweaks — Grades on one page.
  * Toddle's gradebook makes you pick a class, then click every rubric icon to see a single level.
  * Here every graded assessment in every class is on one page with what you got right in the row:
- * standard levels (SAS middle school's NE / EM / DE / ME / MWD), learning behaviors, scores,
+ * standard levels (NE / EM / DE / ME / MWD), learning behaviors, scores,
  * rubric and checklist rows and your teacher's comments. "By standard" turns each class into a
  * standards table: every level you've had on each standard, oldest to newest.
  * Read-only; everything comes from one batched request (TT.api.getGrades), cached and refreshed.
@@ -18,7 +18,7 @@
   const isSumm = (t) => /^(SA|smt)$/i.test(t || '');
 
   // ---------------- level names (Settings → Grades → Level names) ----------------
-  // SAS middle school's scale is NE / EM / DE / ME / MWD. "Exemplary" renames only the top level;
+  // The current scale is NE / EM / DE / ME / MWD. "Exemplary" renames only the top level;
   // "Old" goes back to the previous four: Below (NE, EM), Approaching (DE), Meets (ME), Exemplary (MWD).
   // Shared with gc/toddle-pages.js, which renames the same words on Toddle's own pages.
   const NEW = { NE: 'Not yet Evident', EM: 'Emerging', DE: 'Developing', ME: 'Meeting', MWD: 'Meeting with Distinction' };
@@ -503,7 +503,7 @@
       return;
     }
 
-    // ---- Grades and Attendance (or Standards Grades), laid out like SAS's PowerSchool portal ----
+    // ---- Grades and Attendance (or Standards Grades), laid out like the PowerSchool portal ----
     page.append(
       h('h1', null, v.mode === 'standards' ? 'Standards Grades' : 'Grades and Attendance', who ? `: ${who}` : ''),
       h('ul', { class: 'tt-ps-tabs' },

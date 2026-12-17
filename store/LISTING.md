@@ -75,7 +75,7 @@ Privacy:
 There are no Toddle Tweaks servers and no analytics, and nothing about you is collected. Your settings and cached pages stay in your browser. The extension talks to Toddle using the account you're already signed in with. Classroom banners and Doc and video previews load from Google and YouTube, like any other picture on a web page.
 
 School Support:
-So far it's only been tested at Singapore American School. Other schools set up Toddle a bit differently, so some things might not work the same. If something looks off at your school, open an issue on GitHub :)
+So far it's only been tested at one school, and it isn't affiliated with or endorsed by any school. Schools set up Toddle a bit differently, so some things might not work the same. If something looks off at your school, open an issue on GitHub :)
 
 Free & Open Source:
 Toddle Tweaks is free and open source (MIT License)! You can read the code, report a bug or suggest something on GitHub:
@@ -119,7 +119,7 @@ Certify all three:
 - **Notes to reviewer** (paste into "Notes for Reviewers"):
 
 ```
-Toddle Tweaks only runs on web.toddleapp.com, a school learning platform that requires a school-issued account, so it can't be fully exercised without one. It has been verified with Singapore American School's Toddle.
+Toddle Tweaks only runs on web.toddleapp.com, a school learning platform that requires a school-issued account, so it can't be fully exercised without one. It has been verified on a real school account.
 
 What it does:
 - src/page-hook.js runs in the page context (world: MAIN) to wrap fetch: it caches a small allowlist of slow, rarely-changing GraphQL queries in IndexedDB and notices Toddle's own task filters. It never sends data anywhere new.

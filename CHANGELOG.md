@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.7.5
+- Small wording changes
+
 ## 2.7.4 (Service restoration)
 - Classwork, People, announcements, course plans, grades etc load again. Toddle started blocking Toddle Tweaks' requests; they have been updated to mirror vanilla Toddle calls.
 - If Toddle ever blocks one of these views again, that view falls back to Toddle's own page instead of sitting on "couldn't load", and tries again by itself a few minutes later
@@ -32,7 +35,7 @@
 - Customize the Stream: turn Upcoming, About this class and Quick links on or off and reorder them, put About and links above the posts, use the teacher's banner picture or a slim banner, and hide the post filter or "posted a new assignment" cards
 - New "Grades (Middle School)" section in Settings: the Grades page's look, level names, whether learning behaviors and comments show, and a Grades button on Toddle's gradebook in regular Toddle
 - Level names: keep the new scale (NE · EM · DE · ME · MWD), call just the top level Exemplary, or go back to the old Below · Approaching · Meets · Exemplary. Applies to the Grades page and (switchable) to Toddle's own rubrics, assignments and gradebook, in Classroom mode and regular Toddle
-- PowerSchool-style look for Grades (Settings → Grades (Middle School) → Grades look), modelled on SAS's PowerSchool student portal: Grades and Attendance (classes in expression order like 1(A) or 3(A-B), "Email Last, First - Rm:" under each class, a grade per semester with shaded terms you're not in and [ i ] for nothing graded), a Scores page for each class when you click a grade (final level, section description, every assignment with flag icons, score, %, grade and comments), and Standards Grades (Learning Behaviors per term, then Academic Standards per class with a column per semester, written out like "Meets Expectations" with the old names). Each class's Scores page has its own address, so Back returns to Grades and Attendance
+- PowerSchool-style look for Grades (Settings → Grades (Middle School) → Grades look)
 - Grades: Collapse all / Expand all for the classes, and the usual level next to each class is bigger, with a book icon in the menu
 - Settings opens on Highlights: the settings people at your school go looking for (middle school: old level names, PowerSchool-style grades and more; high school: finals, timetable, next class). It finds your school from Toddle, and you can switch to see the others
 - Settings: "Finals (High School)", and shorter Level names choices that fit on one line

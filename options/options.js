@@ -71,7 +71,7 @@ const SECTIONS = [
     { k: 'nextClassRoom', t: 'Show the room with the next class', d: 'Adds the room, like "· H306".', mode: 'gc', needs: 'nextClass' },
     { k: 'gcAttendance', t: 'Attendance as a Classroom page', d: 'Your percentage, a breakdown, the year at a glance, every class, and the periods you weren\'t marked present. Off: Toddle\'s own attendance page.', mode: 'gc' },
   ] },
-  { id: 'grades', title: 'Grades (Middle School)', mode: 'both', intro: 'For standards-based grading like SAS middle school. The Grades page opens from the menu in Classroom mode, and from Ctrl/⌘+K or g r in regular Toddle.', items: [
+  { id: 'grades', title: 'Grades (Middle School)', mode: 'both', intro: 'For middle schools with standards-based grading. The Grades page opens from the menu in Classroom mode, and from Ctrl/⌘+K or g r in regular Toddle.', items: [
     { k: 'gcGrades', t: 'Grades on one page', d: "Every graded assessment in every class with your standard levels, learning behaviors, scores, rubric rows and teacher comments right in the list, or by standard. Off: Toddle's gradebook links open Toddle's own.", mode: 'gc' },
     { k: 'gradesStyle', t: 'Grades look', d: 'Classroom: laid out like Classwork, every assessment on one page. PowerSchool-style: looks and works like the PowerSchool student portal, with Grades and Attendance, a Scores page for each class (click a grade), and Standards Grades.', choices: [['classroom', 'Classroom'], ['powerschool', 'PowerSchool-style']] },
     { k: 'gradeWords', t: 'Level names', d: 'New: NE · EM · DE · ME · MWD. Exemplary: the same, but MWD is called Exemplary. Old: Below · Approaching · Meets · Exemplary.', choices: [['new', 'New'], ['exemplary', 'Exemplary'], ['old', 'Old']] },

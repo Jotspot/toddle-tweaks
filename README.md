@@ -8,7 +8,7 @@ A Chrome, Firefox and Safari extension that makes Toddle (web.toddleapp.com) fas
 
 ## Get it
 
-> **Verified at Singapore American School only (so far).** Other schools set up Toddle differently, so some features may behave differently. If something looks off at your school, please [open an issue](https://github.com/Jotspot/toddle-tweaks/issues).
+> **Only tested at one school so far, and not affiliated with or endorsed by any school.** Schools set up Toddle differently, so some features may behave differently. If something looks off at your school, please [open an issue](https://github.com/Jotspot/toddle-tweaks/issues).
 
 - **Chrome Web Store:** [Toddle Tweaks](https://chromewebstore.google.com/detail/toddle-tweaks/apaanjjkejkkekmbkgecnlbjmfdcgncg) (also works in Edge and Brave)
 - **Firefox Add-ons:** [Toddle Tweaks](https://addons.mozilla.org/firefox/addon/toddle-tweaks/) (Firefox 128+)

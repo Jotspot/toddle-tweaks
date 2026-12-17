@@ -169,7 +169,7 @@
 
   // ---------------- level names (both modes) ----------------
   // Settings → Grades → Level names: Toddle's rubrics, assignment evaluations and gradebook use the
-  // new SAS scale (Not yet Evident … Meeting with Distinction). Show the names you picked instead.
+  // new scale (Not yet Evident … Meeting with Distinction). Show the names you picked instead.
   // Only short pieces of text are touched (labels and abbreviations), never instructions or comments.
   const LABEL_RE = /\b(not yet evident|not evident|meeting with distinction|meets with distinction|emerging|developing|meeting)\b/gi;
   const ABBR_RE = /\b(NE|EM|DE|ME|MWD)\b/g;

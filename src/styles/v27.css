@@ -143,7 +143,7 @@ html.tt-gc-compact.tt-gc-drawer-hover .tt-gc-nav { height: 44px; }
 .tt-reldue.done { color: #5f6368 !important; text-transform: none !important; font-weight: 400 !important; }
 
 /* ---------------- Grades: PowerSchool-style (Settings → Grades → Grades look) ---------------- */
-/* Matched to SAS's PowerSchool student portal: white page, bold title, boxed tabs over a rule, a
+/* Matched to the PowerSchool student portal: white page, bold title, boxed tabs over a rule, a
    bordered box, slate-blue table headers with dark text, grey row stripes, blue links, hatched cells
    for terms a class doesn't run, "[ i ]" for nothing graded, and "Email Last, First - Rm:" lines. */
 .tt-gr.tt-ps { max-width: none; margin: 0; padding: 14px 16px 40px; min-height: 100%; background: #fff; font: 400 12px/16px Arial, Helvetica, sans-serif; color: #333; }
@@ -191,7 +191,7 @@ html.tt-gc-compact.tt-gc-drawer-hover .tt-gc-nav { height: 44px; }
 .tt-ps-lb th.courses { font-style: italic; width: 30%; }
 .tt-ps-lb td { border-color: #e2e2e2; }
 .tt-ps-it { font-style: italic; }
-/* Academic Standards, like SAS's: grey grid, a boxed class header under a double slate rule, the
+/* Academic Standards, like PowerSchool's: grey grid, a boxed class header under a double slate rule, the
    class name and blue Sem.1 / Sem.2 with a thin rule under each, and 14px text that wraps. */
 .tt-ps-std { width: 100%; border-collapse: collapse; font: 400 13.5px/21px Arial, Helvetica, sans-serif; color: #333; }
 .tt-ps-std td { border: 1px solid #a3a3a3; padding: 1px 2px; vertical-align: top; color: #333; }
