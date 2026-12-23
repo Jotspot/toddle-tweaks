@@ -192,26 +192,59 @@
   // "Mark as done in Toddle" waits until the snackbar goes away, so Undo really undoes it
   // (nothing is sent to Toddle until then). Leaving the page sends it straight away.
   const pending = new Map();
-  const sendToToddle = async (it) => {
+  // The browser can still drop a request sent while the page goes away, so what's waiting is also
+  // written down (id → when) until Toddle confirms it, and checked on the next visit.
+  const UNSENT_GRACE = 15e3; // longer than the snackbar, so another tab's Undo still counts
+  const unsent = () => TT.lsGet('tt:unsentDone', {}) || {};
+  const setUnsent = (id, on) => {
+    const m = unsent();
+    if (on) m[id] = Date.now(); else delete m[id];
+    TT.lsSet('tt:unsentDone', m);
+  };
+  const sendToToddle = async (it, leaving = false) => {
     pending.delete(it.id);
     try {
-      await TT.api.markDone(it);
+      await TT.api.markDone(it, { keepalive: leaving });
+      setUnsent(it.id, false);
       setLocalDone(it.id, false);
       TT.refreshTodo(true);
     } catch (e) {
+      if (leaving) return; // finishUnsent tries again next time
+      setUnsent(it.id, false);
       setLocalDone(it.id, false);
       toast("Couldn't mark it done in Toddle. Try again, or use Toddle's own button");
       console.warn('[TT] markDone', e);
       TT.refreshTodo(true);
     }
   };
-  window.addEventListener('pagehide', () => { for (const it of pending.values()) sendToToddle(it); });
+  window.addEventListener('pagehide', () => { for (const it of pending.values()) sendToToddle(it, true); });
+  const finishUnsent = async () => {
+    const waiting = unsent();
+    const ids = Object.keys(waiting);
+    if (!ids.length) return;
+    const ready = ids.filter((id) => Date.now() - waiting[id] >= UNSENT_GRACE);
+    if (ready.length < ids.length) setTimeout(finishUnsent, UNSENT_GRACE);
+    if (!ready.length) return;
+    // Ask Toddle first: the request usually did arrive.
+    try { data = await TT.api.getTasks(); } catch { return; } // signed out or offline: next visit
+    for (const id of ready) {
+      if (!unsent()[id]) continue; // undone, or finished in another tab
+      const it = data.items.find((x) => x.id === id);
+      if (it && canToddle(it)) { await sendToToddle(it); continue; }
+      setUnsent(id, false);
+      setLocalDone(id, false);
+    }
+    updateBadge();
+    notify();
+  };
+  setTimeout(finishUnsent, 3000);
   const markInToddle = (it, rerender) => {
     setLocalDone(it.id, true); // shows as done right away
     pending.set(it.id, it);
+    setUnsent(it.id, true);
     rerender();
     TT.snack('Marked as done in Toddle', {
-      undo: () => { pending.delete(it.id); setLocalDone(it.id, false); rerender(); },
+      undo: () => { pending.delete(it.id); setUnsent(it.id, false); setLocalDone(it.id, false); rerender(); },
       onClose: (undone) => { if (!undone && pending.has(it.id)) sendToToddle(it); },
     });
   };

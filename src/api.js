@@ -31,7 +31,7 @@
     any(ops) { return (ops || []).some((o) => TT.blocked.has(o)); },
   };
 
-  const gql = async (query, variables, operationName) => {
+  const gql = async (query, variables, operationName, opts = {}) => {
     const u = user();
     if (!u.jwt) throw new Error('Not signed in to Toddle');
     const url = endpoint();
@@ -44,7 +44,7 @@
     const body = JSON.stringify({ operationName, query, variables });
     let res;
     try {
-      res = await fetch(url, { method: 'POST', credentials: 'include', headers, body });
+      res = await fetch(url, { method: 'POST', credentials: 'include', headers, body, keepalive: !!opts.keepalive });
     } catch (e) {
       // A refused (CORS-blocked) request throws here, unlike a normal GraphQL error (which returns 200).
       if (operationName) TT.blocked.mark(operationName);
@@ -487,12 +487,13 @@
     // Same call Toddle's own "Mark as done" button makes (verified against it), minus the
     // `response` field — so it can never overwrite anything you've written.
     // Only ever used on items that don't take a submission.
-    async markDone(item) {
+    // keepalive: let the request finish even though the page is going away.
+    async markDone(item, { keepalive = false } = {}) {
       if (!item || !item.submissionId) throw new Error('No submission id');
       if (item.needsSubmission) throw new Error('Refusing: this item takes a real submission');
       const d = await gql(`mutation editStudentAssignmentSubmission($id: ID!) { platform {
         editStudentAssignmentSubmission(input: { id: $id, status: SUBMITTED, checkForSimilarity: false, isWorksheet: false }) { id status } } }`,
-      { id: item.submissionId }, 'editStudentAssignmentSubmission');
+      { id: item.submissionId }, 'editStudentAssignmentSubmission', { keepalive });
       return d;
     },
   };
